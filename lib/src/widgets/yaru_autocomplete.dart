@@ -364,7 +364,7 @@ class _YaruAutocompleteOptionsState<T extends Object>
   Widget _defaultOptionsView(BuildContext context) {
     final theme = Theme.of(context);
     return Align(
-      alignment: Alignment.topLeft,
+      alignment: AlignmentDirectional.topStart,
       child: YaruBorderContainer(
         width: widget.optionsWidth,
         clipBehavior: Clip.antiAlias,
