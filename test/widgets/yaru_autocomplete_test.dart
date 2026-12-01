@@ -333,4 +333,43 @@ void main() {
       }
     });
   }
+  
+  testWidgets('default options width follows the field when it resizes', (
+    tester,
+  ) async {
+    Future<void> pumpWithWidth(double width, {double? optionsWidth}) {
+      return tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: width,
+                child: YaruAutocomplete<String>(
+                  optionsBuilder: _optionsBuilder,
+                  optionsWidth: optionsWidth,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    double optionsListWidth() =>
+        tester.getSize(find.byType(YaruBorderContainer).last).width;
+
+    await pumpWithWidth(200);
+    await tester.enterText(find.byType(TextFormField), 'ap');
+    await tester.pump();
+    expect(optionsListWidth(), 200);
+
+    await pumpWithWidth(400);
+    expect(optionsListWidth(), 400);
+
+    await pumpWithWidth(300);
+    expect(optionsListWidth(), 300);
+
+    await pumpWithWidth(300, optionsWidth: 150);
+    expect(optionsListWidth(), 150);
+  });
 }

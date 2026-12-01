@@ -110,7 +110,6 @@ class YaruAutocomplete<T extends Object> extends StatefulWidget {
 
 class _YaruAutocompleteState<T extends Object>
     extends State<YaruAutocomplete<T>> {
-  double? _optionsWidth;
   bool _hasNavigated = false;
   Iterable<T> _latestOptions = const [];
   FocusNode? _internalFocusNode;
@@ -119,39 +118,12 @@ class _YaruAutocompleteState<T extends Object>
   TextDirection _announcementTextDirection = TextDirection.ltr;
 
   @override
-  void initState() {
-    super.initState();
-    _updateOptionsWidth();
-  }
-
-  @override
   void dispose() {
     _internalFocusNode?.removeListener(_onFocusChanged);
     if (_internalFocusNode != null) {
       _internalFocusNode!.onKeyEvent = _originalOnKeyEvent;
     }
     super.dispose();
-  }
-
-  @override
-  void didUpdateWidget(YaruAutocomplete<T> oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.optionsWidth != oldWidget.optionsWidth) {
-      _updateOptionsWidth();
-    }
-  }
-
-  void _updateOptionsWidth() {
-    _optionsWidth = widget.optionsWidth;
-    if (_optionsWidth == null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        final width = (context.findRenderObject() as RenderBox?)?.size.width;
-        if (_optionsWidth != width) {
-          setState(() => _optionsWidth = width);
-        }
-      });
-    }
   }
 
   void _onFocusChanged() {
@@ -281,7 +253,7 @@ class _YaruAutocompleteState<T extends Object>
           displayStringForOption: widget.displayStringForOption,
           onSelected: onSelected,
           options: options,
-          optionsWidth: _optionsWidth,
+          optionsWidth: widget.optionsWidth,
           maxOptionsHeight: widget.optionsMaxHeight,
           announcementTextDirection: _announcementTextDirection,
         );
@@ -363,43 +335,45 @@ class _YaruAutocompleteOptionsState<T extends Object>
 
   Widget _defaultOptionsView(BuildContext context) {
     final theme = Theme.of(context);
-    return Align(
-      alignment: AlignmentDirectional.topStart,
-      child: YaruBorderContainer(
-        width: widget.optionsWidth,
-        clipBehavior: Clip.antiAlias,
-        color: theme.menuTheme.style?.backgroundColor?.resolve({}),
-        constraints: BoxConstraints(maxHeight: widget.maxOptionsHeight),
-        child: ListView.builder(
-          padding: EdgeInsets.zero,
-          shrinkWrap: true,
-          itemCount: widget.options.length,
-          itemBuilder: (context, index) {
-            return Builder(
-              builder: (context) {
-                final highlighted = AutocompleteHighlightedOption.of(context);
-                if (index == highlighted) {
-                  SchedulerBinding.instance.addPostFrameCallback((_) {
-                    if (context.mounted) {
-                      Scrollable.ensureVisible(context, alignment: 0.5);
-                    }
-                  });
-                }
-                final option = widget.options.elementAt(index);
+    return LayoutBuilder(
+      builder: (context, constraints) => Align(
+        alignment: AlignmentDirectional.topStart,
+        child: YaruBorderContainer(
+          width: widget.optionsWidth ?? constraints.maxWidth,
+          clipBehavior: Clip.antiAlias,
+          color: theme.menuTheme.style?.backgroundColor?.resolve({}),
+          constraints: BoxConstraints(maxHeight: widget.maxOptionsHeight),
+          child: ListView.builder(
+            padding: EdgeInsets.zero,
+            shrinkWrap: true,
+            itemCount: widget.options.length,
+            itemBuilder: (context, index) {
+              return Builder(
+                builder: (context) {
+                  final highlighted = AutocompleteHighlightedOption.of(context);
+                  if (index == highlighted) {
+                    SchedulerBinding.instance.addPostFrameCallback((_) {
+                      if (context.mounted) {
+                        Scrollable.ensureVisible(context, alignment: 0.5);
+                      }
+                    });
+                  }
+                  final option = widget.options.elementAt(index);
 
-                return MenuItemButton(
-                  requestFocusOnHover: false,
-                  onPressed: () => widget.onSelected(option),
-                  style: MenuItemButton.styleFrom(
-                    backgroundColor: index == highlighted
-                        ? Theme.of(context).focusColor
-                        : null,
-                  ),
-                  child: Text(widget.displayStringForOption(option)),
-                );
-              },
-            );
-          },
+                  return MenuItemButton(
+                    requestFocusOnHover: false,
+                    onPressed: () => widget.onSelected(option),
+                    style: MenuItemButton.styleFrom(
+                      backgroundColor: index == highlighted
+                          ? Theme.of(context).focusColor
+                          : null,
+                    ),
+                    child: Text(widget.displayStringForOption(option)),
+                  );
+                },
+              );
+            },
+          ),
         ),
       ),
     );
