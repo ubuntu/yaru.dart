@@ -333,7 +333,7 @@ void main() {
       }
     });
   }
-  
+
   testWidgets('default options width follows the field when it resizes', (
     tester,
   ) async {
