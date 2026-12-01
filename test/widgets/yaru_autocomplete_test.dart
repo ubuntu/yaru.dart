@@ -309,6 +309,31 @@ void main() {
     expect(nextFocus.hasFocus, isTrue);
   });
 
+  for (final textDirection in TextDirection.values) {
+    testWidgets('narrow options list aligns to the field start in '
+        '${textDirection.name}', (tester) async {
+      await _pumpAutocomplete(
+        tester,
+        autocomplete: const YaruAutocomplete<String>(
+          optionsBuilder: _optionsBuilder,
+          optionsWidth: 150,
+        ),
+        textDirection: textDirection,
+      );
+      await tester.enterText(find.byType(TextFormField), 'ap');
+      await tester.pump();
+
+      final field = tester.getRect(find.byType(TextFormField));
+      final options = tester.getRect(find.byType(YaruBorderContainer).last);
+      expect(options.width, 150);
+      if (textDirection == TextDirection.rtl) {
+        expect(options.right, field.right);
+      } else {
+        expect(options.left, field.left);
+      }
+    });
+  }
+
   testWidgets('default options width follows the field when it resizes', (
     tester,
   ) async {
