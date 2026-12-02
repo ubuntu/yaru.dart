@@ -308,4 +308,68 @@ void main() {
     await tester.pump();
     expect(nextFocus.hasFocus, isTrue);
   });
+
+  for (final textDirection in TextDirection.values) {
+    testWidgets('narrow options list aligns to the field start in '
+        '${textDirection.name}', (tester) async {
+      await _pumpAutocomplete(
+        tester,
+        autocomplete: const YaruAutocomplete<String>(
+          optionsBuilder: _optionsBuilder,
+          optionsWidth: 150,
+        ),
+        textDirection: textDirection,
+      );
+      await tester.enterText(find.byType(TextFormField), 'ap');
+      await tester.pump();
+
+      final field = tester.getRect(find.byType(TextFormField));
+      final options = tester.getRect(find.byType(YaruBorderContainer).last);
+      expect(options.width, 150);
+      if (textDirection == TextDirection.rtl) {
+        expect(options.right, field.right);
+      } else {
+        expect(options.left, field.left);
+      }
+    });
+  }
+
+  testWidgets('default options width follows the field when it resizes', (
+    tester,
+  ) async {
+    Future<void> pumpWithWidth(double width, {double? optionsWidth}) {
+      return tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: width,
+                child: YaruAutocomplete<String>(
+                  optionsBuilder: _optionsBuilder,
+                  optionsWidth: optionsWidth,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    double optionsListWidth() =>
+        tester.getSize(find.byType(YaruBorderContainer).last).width;
+
+    await pumpWithWidth(200);
+    await tester.enterText(find.byType(TextFormField), 'ap');
+    await tester.pump();
+    expect(optionsListWidth(), 200);
+
+    await pumpWithWidth(400);
+    expect(optionsListWidth(), 400);
+
+    await pumpWithWidth(300);
+    expect(optionsListWidth(), 300);
+
+    await pumpWithWidth(300, optionsWidth: 150);
+    expect(optionsListWidth(), 150);
+  });
 }
