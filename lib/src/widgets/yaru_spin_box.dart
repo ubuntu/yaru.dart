@@ -10,6 +10,8 @@ import 'package:yaru/icons.dart';
 
 import 'yaru_icon_button.dart';
 
+part 'yaru_spin_box_logic.dart';
+
 /// A numeric text field with controls to step between [min] and [max].
 ///
 /// The field is the only keyboard stop. Use the arrow keys to step, Page Up
@@ -121,19 +123,18 @@ class _YaruSpinBoxState extends State<YaruSpinBox> {
   final _tapGroup = Object();
   late final TextEditingController _controller;
   late FocusNode _focusNode;
-  late _SpinRange _range;
-  BigInt? _value;
+  late _SpinBoxLogic _logic;
   String _decimalSeparator = '.';
   bool _announcementPending = false;
   Timer? _errorAnnouncementTimer;
 
-  bool get _enabled => widget.onChanged != null && _range.min < _range.max;
+  bool get _enabled => widget.onChanged != null && _logic.min < _logic.max;
 
   @override
   void initState() {
     super.initState();
-    _range = _SpinRange(widget);
-    _value = _range.normalize(widget.value);
+    _logic = _createLogic();
+    _logic.setValueFromDouble(widget.value);
     _controller = TextEditingController(text: _formattedValue);
     _attachFocusNode();
   }
@@ -149,7 +150,12 @@ class _YaruSpinBoxState extends State<YaruSpinBox> {
     final separator = NumberFormat.decimalPattern(locale).symbols.DECIMAL_SEP;
     if (separator == _decimalSeparator) return;
 
-    final text = _canonicalDraft(_controller.text).replaceFirst('.', separator);
+    final text = _logic
+        .canonicalizeDraft(
+          _controller.text,
+          decimalSeparator: _decimalSeparator,
+        )
+        .replaceFirst('.', separator);
     _decimalSeparator = separator;
     if (text != _controller.text) {
       _controller.value = _controller.value.copyWith(
@@ -162,6 +168,7 @@ class _YaruSpinBoxState extends State<YaruSpinBox> {
   @override
   void didUpdateWidget(YaruSpinBox oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final currentValue = _logic.value;
     final rangeChanged =
         widget.min != oldWidget.min ||
         widget.max != oldWidget.max ||
@@ -169,18 +176,22 @@ class _YaruSpinBoxState extends State<YaruSpinBox> {
     if (rangeChanged ||
         widget.step != oldWidget.step ||
         widget.pageStep != oldWidget.pageStep) {
-      _range = _SpinRange(widget);
+      _logic = _createLogic(currentValue: currentValue);
     }
 
-    final value = _range.normalize(widget.value);
+    final value = _logic.normalize(widget.value);
     final parentReplacedValue =
         widget.value != oldWidget.value &&
-        (_value == null || widget.value != _range.toDouble(_value!));
+        (_logic.value == null ||
+            widget.value != _logic.toDouble(_logic.value!));
     if (rangeChanged || parentReplacedValue || !_enabled) {
       _cancelErrorAnnouncement();
     }
-    if (rangeChanged || parentReplacedValue || value != _value || !_enabled) {
-      _value = value;
+    if (rangeChanged ||
+        parentReplacedValue ||
+        value != _logic.value ||
+        !_enabled) {
+      _logic.setValueFromDouble(widget.value);
       _updateText();
     }
 
@@ -215,9 +226,10 @@ class _YaruSpinBoxState extends State<YaruSpinBox> {
   }
 
   String _format(BigInt value) =>
-      _range.format(value).replaceFirst('.', _decimalSeparator);
+      _logic.format(value, decimalSeparator: _decimalSeparator);
 
-  String get _formattedValue => _value == null ? '' : _format(_value!);
+  String get _formattedValue =>
+      _logic.value == null ? '' : _format(_logic.value!);
 
   void _updateText() {
     final text = _formattedValue;
@@ -228,49 +240,39 @@ class _YaruSpinBoxState extends State<YaruSpinBox> {
     );
   }
 
-  String _canonicalDraft(String text) =>
-      text.replaceAll(_decimalSeparator, '.');
-
   BigInt? get _parsedDraft =>
-      _range.parseDraft(_canonicalDraft(_controller.text));
-
-  BigInt _clampDraft(BigInt? draft) => _range.clamp(draft ?? _value!);
-
-  BigInt _steppedValue(BigInt draft, BigInt delta) =>
-      _range.clamp(draft + delta);
+      _logic.parseDraft(_controller.text, decimalSeparator: _decimalSeparator);
 
   BigInt? _availableStep(BigInt? parsed, BigInt delta) {
     if (!_enabled) return null;
-    final draft = _clampDraft(parsed);
-    final next = _steppedValue(draft, delta);
-    final value = _range.toDouble(next);
-    return value == _range.toDouble(draft) && value == _range.toDouble(_value!)
-        ? null
-        : next;
+    return _logic.availableStep(parsed, delta);
   }
 
   void _setValue(BigInt units) {
     _cancelErrorAnnouncement();
-    final value = _range.toDouble(units);
-    final changed = value != _range.toDouble(_value!);
-    setState(() {
-      _value = _range.normalize(value);
-      _updateText();
-    });
-    if (changed) widget.onChanged?.call(value);
+    final update = _logic.setValue(units);
+    _applyValueUpdate(update.value, update.changed);
   }
 
   void _commit() {
     if (!_enabled) return;
-    final draft = _parsedDraft;
-    final value = _clampDraft(draft);
-    _setValue(value);
-    if (draft != value) _announceValue(allowWhileFocused: true);
+    _cancelErrorAnnouncement();
+    final result = _logic.commitDraft(
+      _controller.text,
+      decimalSeparator: _decimalSeparator,
+    );
+    _applyValueUpdate(result.value, result.changed);
+    if (result.corrected) _announceValue(allowWhileFocused: true);
+  }
+
+  void _applyValueUpdate(double value, bool changed) {
+    setState(_updateText);
+    if (changed) widget.onChanged?.call(value);
   }
 
   String? _errorText(BigInt? draft) {
     if (!_enabled ||
-        (draft != null && draft >= _range.min && draft <= _range.max) ||
+        _logic.isDraftValid(draft) ||
         widget.decoration.error != null) {
       return null;
     }
@@ -281,8 +283,8 @@ class _YaruSpinBoxState extends State<YaruSpinBox> {
       return widget.formatErrorText ??
           (widget.decimals == 0 ? 'Enter a whole number' : 'Enter a number');
     }
-    final min = _format(_range.min);
-    final max = _format(_range.max);
+    final min = _format(_logic.min);
+    final max = _format(_logic.max);
     return widget.rangeErrorTextBuilder?.call(min, max) ??
         'Enter a value between $min and $max';
   }
@@ -314,8 +316,7 @@ class _YaruSpinBoxState extends State<YaruSpinBox> {
     });
   }
 
-  void _step(BigInt delta) =>
-      _setValue(_steppedValue(_clampDraft(_parsedDraft), delta));
+  void _step(BigInt delta) => _setValue(_logic.step(_parsedDraft, delta));
 
   void _announceValue({bool allowWhileFocused = false}) {
     if (_announcementPending || !MediaQuery.supportsAnnounceOf(context)) return;
@@ -323,7 +324,7 @@ class _YaruSpinBoxState extends State<YaruSpinBox> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _announcementPending = false;
       if (!mounted ||
-          _value == null ||
+          _logic.value == null ||
           (!allowWhileFocused && _focusNode.hasFocus)) {
         return;
       }
@@ -370,23 +371,23 @@ class _YaruSpinBoxState extends State<YaruSpinBox> {
       return KeyEventResult.ignored;
     }
     final key = event.logicalKey;
-    final previousValue = _value;
+    final previousValue = _logic.value;
     if (keyboard.isControlPressed) {
       if (key == LogicalKeyboardKey.home ||
           key == LogicalKeyboardKey.pageDown) {
-        _setValue(_range.min);
+        _setValue(_logic.min);
       } else if (key == LogicalKeyboardKey.end ||
           key == LogicalKeyboardKey.pageUp) {
-        _setValue(_range.max);
+        _setValue(_logic.max);
       } else {
         return KeyEventResult.ignored;
       }
     } else {
       final delta = switch (key) {
-        LogicalKeyboardKey.arrowUp => _range.step,
-        LogicalKeyboardKey.arrowDown => -_range.step,
-        LogicalKeyboardKey.pageUp => _range.pageStep,
-        LogicalKeyboardKey.pageDown => -_range.pageStep,
+        LogicalKeyboardKey.arrowUp => _logic.stepSize,
+        LogicalKeyboardKey.arrowDown => -_logic.stepSize,
+        LogicalKeyboardKey.pageUp => _logic.pageStep,
+        LogicalKeyboardKey.pageDown => -_logic.pageStep,
         _ => null,
       };
       if (delta == null) return KeyEventResult.ignored;
@@ -396,7 +397,7 @@ class _YaruSpinBoxState extends State<YaruSpinBox> {
     // Orca treats these keys as caret navigation and ignores the text change.
     if (!kIsWeb &&
         defaultTargetPlatform == TargetPlatform.linux &&
-        _value != previousValue) {
+        _logic.value != previousValue) {
       _announceValue(allowWhileFocused: true);
     }
     return KeyEventResult.handled;
@@ -412,7 +413,7 @@ class _YaruSpinBoxState extends State<YaruSpinBox> {
     }
 
     GestureBinding.instance.pointerSignalResolver.register(event, (_) {
-      _step(event.scrollDelta.dy < 0 ? _range.step : -_range.step);
+      _step(event.scrollDelta.dy < 0 ? _logic.stepSize : -_logic.stepSize);
       event.respond(allowPlatformDefault: false);
     });
   }
@@ -480,10 +481,9 @@ class _YaruSpinBoxState extends State<YaruSpinBox> {
   @override
   Widget build(BuildContext context) {
     final draft = _parsedDraft;
-    final increase = _availableStep(draft, _range.step);
-    final decrease = _availableStep(draft, -_range.step);
-    final invalid =
-        _enabled && (draft == null || draft < _range.min || draft > _range.max);
+    final increase = _availableStep(draft, _logic.stepSize);
+    final decrease = _availableStep(draft, -_logic.stepSize);
+    final invalid = _enabled && !_logic.isDraftValid(draft);
     final errorText = _errorText(draft);
     String? format(BigInt? units) => units == null ? null : _format(units);
     VoidCallback? stepAction(BigInt? next, BigInt delta) =>
@@ -495,12 +495,12 @@ class _YaruSpinBoxState extends State<YaruSpinBox> {
         canRequestFocus: false,
         onKeyEvent: _handleKey,
         child: Semantics(
-          minValue: format(_value == null ? null : _range.min),
-          maxValue: format(_value == null ? null : _range.max),
+          minValue: format(_logic.value == null ? null : _logic.min),
+          maxValue: format(_logic.value == null ? null : _logic.max),
           increasedValue: format(increase),
           decreasedValue: format(decrease),
-          onIncrease: stepAction(increase, _range.step),
-          onDecrease: stepAction(decrease, -_range.step),
+          onIncrease: stepAction(increase, _logic.stepSize),
+          onDecrease: stepAction(decrease, -_logic.stepSize),
           validationResult: invalid
               ? SemanticsValidationResult.invalid
               : SemanticsValidationResult.none,
@@ -511,8 +511,8 @@ class _YaruSpinBoxState extends State<YaruSpinBox> {
             autofocus: widget.autofocus,
             enabled: _enabled,
             decoration: _decoration(invalid, errorText, [
-              _stepButton(-_range.step, decrease),
-              _stepButton(_range.step, increase),
+              _stepButton(-_logic.stepSize, decrease),
+              _stepButton(_logic.stepSize, increase),
             ]),
             keyboardType: TextInputType.numberWithOptions(
               signed: widget.min < 0,
@@ -521,7 +521,10 @@ class _YaruSpinBoxState extends State<YaruSpinBox> {
             inputFormatters: [
               TextInputFormatter.withFunction((oldValue, newValue) {
                 return !newValue.composing.isCollapsed ||
-                        _range.matchDraft(_canonicalDraft(newValue.text)) !=
+                        _logic.matchesDraft(
+                              newValue.text,
+                              decimalSeparator: _decimalSeparator,
+                            ) !=
                             null
                     ? newValue
                     : oldValue;
@@ -534,6 +537,15 @@ class _YaruSpinBoxState extends State<YaruSpinBox> {
       ),
     );
   }
+
+  _SpinBoxLogic _createLogic({BigInt? currentValue}) => _SpinBoxLogic(
+    minValue: widget.min,
+    maxValue: widget.max,
+    step: widget.step,
+    pageStep: widget.pageStep,
+    decimals: widget.decimals,
+    currentValue: currentValue,
+  );
 }
 
 class _SpinButton extends StatefulWidget {
@@ -691,87 +703,5 @@ class _SpinButtonState extends State<_SpinButton> {
         ),
       ),
     );
-  }
-}
-
-// Keep arithmetic in decimal units so adding a step never accumulates binary
-// floating-point error, and rounding bounds never expands the caller's range.
-class _SpinRange {
-  _SpinRange(YaruSpinBox widget) : decimals = widget.decimals {
-    final sign = widget.min < 0 ? '-?' : '';
-    // Keep an invalid decimal visible instead of dropping its separator.
-    final fraction = decimals == 0 ? '[0-9]*' : '[0-9]{0,$decimals}';
-    _draftPattern = RegExp('^($sign)([0-9]*)(?:\\.($fraction))?\$');
-    min = units(widget.min, roundUp: true);
-    max = units(widget.max, roundUp: false);
-    step = units(widget.step);
-    assert(
-      step > BigInt.zero && toDouble(step) == widget.step,
-      'step must be representable at $decimals decimal places.',
-    );
-    final page = widget.pageStep;
-    pageStep = page == null ? step * BigInt.from(10) : units(page);
-    assert(
-      page == null || (pageStep > BigInt.zero && toDouble(pageStep) == page),
-      'pageStep must be representable at $decimals decimal places.',
-    );
-  }
-
-  final int decimals;
-  late final RegExp _draftPattern;
-  late final BigInt min;
-  late final BigInt max;
-  late final BigInt step;
-  late final BigInt pageStep;
-
-  RegExpMatch? matchDraft(String text) {
-    final match = _draftPattern.firstMatch(text);
-    return match?.end == text.length ? match : null;
-  }
-
-  BigInt? parseDraft(String text) {
-    final match = matchDraft(text);
-    if (match == null || (decimals == 0 && match[3] != null)) return null;
-    final integer = match[2]!;
-    final fraction = match[3] ?? '';
-    if (integer.isEmpty && fraction.isEmpty) return null;
-    return BigInt.parse(
-      '${match[1]}$integer${fraction.padRight(decimals, '0')}',
-    );
-  }
-
-  BigInt units(double value, {bool? roundUp}) {
-    final parts = value.abs().toString().split('e');
-    final digits = parts.first.split('.');
-    final fraction = digits.length == 1 ? '' : digits.last;
-    final exponent = parts.length == 1 ? 0 : int.parse(parts.last);
-    final places = decimals + exponent - fraction.length;
-    final magnitude = BigInt.parse(digits.first + fraction);
-    final negative = value < 0;
-    final scale = BigInt.from(10).pow(places.abs());
-    if (places >= 0) return (negative ? -magnitude : magnitude) * scale;
-
-    var result = magnitude ~/ scale;
-    final remainder = magnitude % scale;
-    if (roundUp == null
-        ? remainder * BigInt.two >= scale
-        : remainder != BigInt.zero && roundUp != negative) {
-      result += BigInt.one;
-    }
-    return negative ? -result : result;
-  }
-
-  BigInt clamp(BigInt value) => value < min ? min : (value > max ? max : value);
-
-  BigInt? normalize(double value) => min > max ? null : clamp(units(value));
-
-  double toDouble(BigInt value) => double.parse(format(value));
-
-  String format(BigInt value) {
-    if (decimals == 0) return value.toString();
-    final digits = value.abs().toString().padLeft(decimals + 1, '0');
-    final point = digits.length - decimals;
-    return '${value.isNegative ? '-' : ''}'
-        '${digits.substring(0, point)}.${digits.substring(point)}';
   }
 }
