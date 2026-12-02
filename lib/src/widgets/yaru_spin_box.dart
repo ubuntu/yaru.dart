@@ -15,8 +15,9 @@ part 'yaru_spin_box_logic.dart';
 /// A numeric text field with controls to step between [min] and [max].
 ///
 /// The field is the only keyboard stop. Use the arrow keys to step, Page Up
-/// and Page Down to take larger steps, and Ctrl+Home or Ctrl+End to jump to a
-/// limit. The mouse wheel steps the value only while the field is focused.
+/// and Page Down to take larger steps, and Ctrl+Home or Ctrl+Page Down to jump
+/// to the minimum, or Ctrl+End or Ctrl+Page Up to jump to the maximum. The
+/// mouse wheel steps the value only while the field is focused.
 class YaruSpinBox extends StatefulWidget {
   const YaruSpinBox({
     super.key,
@@ -71,8 +72,13 @@ class YaruSpinBox extends StatefulWidget {
 
   /// The number of digits to display after the decimal point, from 0 to 20.
   ///
-  /// Values use the locale's decimal separator. A period is also accepted
-  /// when typing. Grouping separators are not supported.
+  /// Values use the locale's digits and decimal separator. ASCII digits and a
+  /// period are also accepted when typing. Grouping separators are not
+  /// supported.
+  ///
+  /// Every value in the range must fit in 15 significant digits, so that each
+  /// one stays distinct as a [double]. For example, a range up to 100 allows
+  /// at most 12 decimals.
   ///
   /// The control is disabled if the displayed range has fewer than two values.
   final int decimals;
@@ -124,7 +130,7 @@ class _YaruSpinBoxState extends State<YaruSpinBox> {
   late final TextEditingController _controller;
   late FocusNode _focusNode;
   late _SpinBoxLogic _logic;
-  String _decimalSeparator = '.';
+  _NumberSymbols _symbols = const _NumberSymbols();
   bool _announcementPending = false;
   Timer? _errorAnnouncementTimer;
 
@@ -147,16 +153,15 @@ class _YaruSpinBoxState extends State<YaruSpinBox> {
       NumberFormat.localeExists,
       onFailure: (_) => 'en',
     );
-    final separator = NumberFormat.decimalPattern(locale).symbols.DECIMAL_SEP;
-    if (separator == _decimalSeparator) return;
+    final numberSymbols = NumberFormat.decimalPattern(locale).symbols;
+    final symbols = _NumberSymbols(
+      decimalSeparator: numberSymbols.DECIMAL_SEP,
+      zeroDigit: numberSymbols.ZERO_DIGIT,
+    );
+    if (symbols == _symbols) return;
 
-    final text = _logic
-        .canonicalizeDraft(
-          _controller.text,
-          decimalSeparator: _decimalSeparator,
-        )
-        .replaceFirst('.', separator);
-    _decimalSeparator = separator;
+    final text = symbols.localize(_symbols.canonicalize(_controller.text));
+    _symbols = symbols;
     if (text != _controller.text) {
       _controller.value = _controller.value.copyWith(
         text: text,
@@ -225,8 +230,7 @@ class _YaruSpinBoxState extends State<YaruSpinBox> {
     super.dispose();
   }
 
-  String _format(BigInt value) =>
-      _logic.format(value, decimalSeparator: _decimalSeparator);
+  String _format(BigInt value) => _logic.format(value, symbols: _symbols);
 
   String get _formattedValue =>
       _logic.value == null ? '' : _format(_logic.value!);
@@ -241,7 +245,7 @@ class _YaruSpinBoxState extends State<YaruSpinBox> {
   }
 
   BigInt? get _parsedDraft =>
-      _logic.parseDraft(_controller.text, decimalSeparator: _decimalSeparator);
+      _logic.parseDraft(_controller.text, symbols: _symbols);
 
   BigInt? _availableStep(BigInt? parsed, BigInt delta) {
     if (!_enabled) return null;
@@ -257,10 +261,7 @@ class _YaruSpinBoxState extends State<YaruSpinBox> {
   void _commit() {
     if (!_enabled) return;
     _cancelErrorAnnouncement();
-    final result = _logic.commitDraft(
-      _controller.text,
-      decimalSeparator: _decimalSeparator,
-    );
+    final result = _logic.commitDraft(_controller.text, symbols: _symbols);
     _applyValueUpdate(result.value, result.changed);
     if (result.corrected) _announceValue(allowWhileFocused: true);
   }
@@ -371,7 +372,7 @@ class _YaruSpinBoxState extends State<YaruSpinBox> {
       return KeyEventResult.ignored;
     }
     final key = event.logicalKey;
-    final previousValue = _logic.value;
+    final previousText = _controller.text;
     if (keyboard.isControlPressed) {
       if (key == LogicalKeyboardKey.home ||
           key == LogicalKeyboardKey.pageDown) {
@@ -397,7 +398,7 @@ class _YaruSpinBoxState extends State<YaruSpinBox> {
     // Orca treats these keys as caret navigation and ignores the text change.
     if (!kIsWeb &&
         defaultTargetPlatform == TargetPlatform.linux &&
-        _logic.value != previousValue) {
+        _controller.text != previousText) {
       _announceValue(allowWhileFocused: true);
     }
     return KeyEventResult.handled;
@@ -521,11 +522,7 @@ class _YaruSpinBoxState extends State<YaruSpinBox> {
             inputFormatters: [
               TextInputFormatter.withFunction((oldValue, newValue) {
                 return !newValue.composing.isCollapsed ||
-                        _logic.matchesDraft(
-                              newValue.text,
-                              decimalSeparator: _decimalSeparator,
-                            ) !=
-                            null
+                        _logic.matchesDraft(newValue.text, symbols: _symbols)
                     ? newValue
                     : oldValue;
               }),

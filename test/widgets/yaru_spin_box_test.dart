@@ -380,6 +380,83 @@ void main() {
     expect(_text(tester), '1,6');
   });
 
+  testWidgets('shows and accepts the locale digits and ASCII digits', (
+    tester,
+  ) async {
+    final changes = <double>[];
+    const locale = Locale('fa');
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: locale,
+        supportedLocales: const [locale],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        home: Scaffold(
+          body: YaruSpinBox(
+            value: 2,
+            step: 0.1,
+            decimals: 1,
+            onChanged: changes.add,
+          ),
+        ),
+      ),
+    );
+
+    expect(_text(tester), '۲٫۰');
+    await tester.enterText(_field, '۱');
+    await _appendCharacters(tester, '٫۵');
+    expect(_text(tester), '۱٫۵');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(changes, [1.5]);
+    expect(_text(tester), '۱٫۵');
+
+    await tester.enterText(_field, '3.5');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(changes, [1.5, 3.5]);
+    expect(_text(tester), '۳٫۵');
+  });
+
+  testWidgets('clamps a typed negative draft to a non-negative minimum', (
+    tester,
+  ) async {
+    final changes = <double>[];
+    await tester.pumpScaffold(
+      SizedBox(
+        width: 320,
+        child: YaruSpinBox(value: 4, onChanged: changes.add),
+      ),
+    );
+
+    await tester.enterText(_field, '');
+    await _appendCharacters(tester, '-5');
+    expect(_text(tester), '-5');
+    expect(
+      tester.widget<TextField>(_field).decoration!.errorText,
+      'Enter a value between 0 and 100',
+    );
+
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(changes, [0]);
+    expect(_text(tester), '0');
+  });
+
+  testWidgets('rejects a precision that a double cannot report', (
+    tester,
+  ) async {
+    await tester.pumpScaffold(
+      YaruSpinBox(
+        value: 1,
+        max: 2,
+        step: 1e-20,
+        decimals: 20,
+        onChanged: (_) {},
+      ),
+    );
+    expect(tester.takeException(), isAssertionError);
+  });
+
   for (final kind in [PointerDeviceKind.mouse, PointerDeviceKind.touch]) {
     final increase = kind == PointerDeviceKind.mouse;
     testWidgets('holds a step button with $kind and stops at the limit', (
@@ -722,12 +799,12 @@ void main() {
           value: 1,
           max: 1,
           step: 0.1,
-          decimals: 17,
+          decimals: 14,
           onChanged: (_) {},
         ),
       ),
     );
-    const draft = '1.00000000000000001';
+    const draft = '1.00000000000001';
     await tester.enterText(_field, draft);
     await tester.pump();
     final data = find.semantics
@@ -1021,6 +1098,37 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
       await tester.pump();
       expect(announcements, isLinux ? ['4'] : isEmpty);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.linux,
+      TargetPlatform.macOS,
+    }),
+  );
+
+  testWidgets(
+    'announces a keyboard step back to the committed value on Linux',
+    (tester) async {
+      final announcements = _captureAnnouncements(tester);
+      final changes = <double>[];
+      await tester.pumpScaffold(
+        Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(supportsAnnounce: true),
+            child: YaruSpinBox(value: 4, max: 8, onChanged: changes.add),
+          ),
+        ),
+      );
+
+      await tester.tap(_field);
+      await tester.enterText(_field, '5');
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(_text(tester), '4');
+      expect(changes, isEmpty);
+      expect(
+        announcements,
+        defaultTargetPlatform == TargetPlatform.linux ? ['4'] : isEmpty,
+      );
     },
     variant: const TargetPlatformVariant({
       TargetPlatform.linux,
