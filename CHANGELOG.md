@@ -1,5 +1,20 @@
 # Changelog
 
+## [12.1.0](https://github.com/ubuntu/yaru.dart/compare/v12.0.0...v12.1.0) (2026-12-02)
+
+
+### Features
+
+* add YaruSpinBox ([#1120](https://github.com/ubuntu/yaru.dart/issues/1120)) ([c441662](https://github.com/ubuntu/yaru.dart/commit/c441662c70040d54230f39d181aca903038126c1))
+* **YaruAutocomplete:** support custom options views ([#1114](https://github.com/ubuntu/yaru.dart/issues/1114)) ([fa47216](https://github.com/ubuntu/yaru.dart/commit/fa472162dfbf9dfcddc986746642a3b586f24f9d))
+
+
+### Bug Fixes
+
+* **YaruAutocomplete:** align default options list to the field start in RTL ([#1119](https://github.com/ubuntu/yaru.dart/issues/1119)) ([6d25a19](https://github.com/ubuntu/yaru.dart/commit/6d25a1997a9ceb05cdbbd7bda01c87aef33c0a93))
+* **YaruAutocomplete:** keep default options width in sync with the field ([#1118](https://github.com/ubuntu/yaru.dart/issues/1118)) ([4433234](https://github.com/ubuntu/yaru.dart/commit/4433234176834c3a1f51185c0caef63c6eafd1a5))
+* **YaruCarousel:** adapt navigation controls in RTL locales ([#1115](https://github.com/ubuntu/yaru.dart/issues/1115)) ([1c8f2e3](https://github.com/ubuntu/yaru.dart/commit/1c8f2e3def12d0d4ef303d7c707f0f115b19e9a9))
+
 ## [12.0.0](https://github.com/ubuntu/yaru.dart/compare/v11.0.0...v12.0.0) (2026-11-11)
 
 
