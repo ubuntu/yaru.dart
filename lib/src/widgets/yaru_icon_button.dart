@@ -43,7 +43,8 @@ class YaruIconButton extends StatelessWidget {
   final bool? hasFocusBorder;
 
   ButtonStyle defaultStyleOf(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return ButtonStyle(
       fixedSize: WidgetStateProperty.all(Size(iconSize, iconSize)),
       foregroundColor: WidgetStateProperty.resolveWith((states) {
@@ -54,7 +55,7 @@ class YaruIconButton extends StatelessWidget {
           return colors.primary;
         }
         if (states.contains(WidgetState.disabled)) {
-          return colors.onSurface.withValues(alpha: 0.38);
+          return theme.disabledColor;
         }
         return colors.onSurface.withValues(alpha: 0.8);
       }),

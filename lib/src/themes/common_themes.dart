@@ -51,9 +51,12 @@ InputDecorationTheme _createInputDecorationTheme(ColorScheme colorScheme) {
   final border = colorScheme.isHighContrast
       ? colorScheme.outlineVariant
       : colorScheme.outline;
-  final disabledBorder = border.withValues(alpha: 0.6);
+  final disabledBorder = _disabledOutlineColor(colorScheme);
 
   const textStyle = TextStyle(fontSize: 14, fontWeight: FontWeight.normal);
+  final affixStyle = textStyle.copyWith(
+    color: colorScheme.onSurface.scale(lightness: -0.2),
+  );
 
   return InputDecorationTheme(
     filled: false,
@@ -104,7 +107,7 @@ InputDecorationTheme _createInputDecorationTheme(ColorScheme colorScheme) {
       borderRadius: radius,
     ),
     isDense: true,
-    iconColor: colorScheme.onSurface,
+    iconColor: _orDisabledLabelColor(colorScheme.onSurface, colorScheme),
     contentPadding: const EdgeInsets.only(
       left: 12,
       right: 12,
@@ -112,15 +115,12 @@ InputDecorationTheme _createInputDecorationTheme(ColorScheme colorScheme) {
       top: 10,
     ),
     errorStyle: textStyle,
-    helperStyle: textStyle,
-    hintStyle: textStyle,
-    labelStyle: textStyle,
-    suffixStyle: textStyle.copyWith(
-      color: colorScheme.onSurface.scale(lightness: -0.2),
-    ),
-    prefixStyle: textStyle.copyWith(
-      color: colorScheme.onSurface.scale(lightness: -0.2),
-    ),
+    helperStyle: _withDisabledLabelColor(textStyle, colorScheme),
+    hintStyle: _withDisabledLabelColor(textStyle, colorScheme),
+    labelStyle: _withDisabledLabelColor(textStyle, colorScheme),
+    floatingLabelStyle: _withDisabledLabelColor(textStyle, colorScheme),
+    suffixStyle: _withDisabledLabelColor(affixStyle, colorScheme),
+    prefixStyle: _withDisabledLabelColor(affixStyle, colorScheme),
   );
 }
 
@@ -137,17 +137,15 @@ const _tooltipThemeData = TooltipThemeData(
 
 // Buttons
 
-WidgetStateColor _createCommonButtonIconColor({
-  required ColorScheme colorScheme,
-  required Color disabledColor,
-}) => WidgetStateColor.resolveWith((states) {
-  if (states.contains(WidgetState.disabled)) {
-    return disabledColor;
-  }
-  return states.contains(WidgetState.selected)
-      ? colorScheme.primary
-      : colorScheme.onSurface;
-});
+WidgetStateColor _createCommonButtonIconColor(ColorScheme colorScheme) =>
+    WidgetStateColor.resolveWith((states) {
+      if (states.contains(WidgetState.disabled)) {
+        return _disabledLabelColor(colorScheme);
+      }
+      return states.contains(WidgetState.selected)
+          ? colorScheme.primary
+          : colorScheme.onSurface;
+    });
 
 ButtonStyle _createCommonButtonStyle() {
   return const ButtonStyle(
@@ -165,35 +163,43 @@ final _buttonThemeData = ButtonThemeData(
   ),
 );
 
-OutlinedButtonThemeData _createOutlinedButtonTheme({
-  required ColorScheme colorScheme,
-  required Color disabledColor,
-}) {
+OutlinedButtonThemeData _createOutlinedButtonTheme(ColorScheme colorScheme) {
+  final side = BorderSide(
+    color: colorScheme.isHighContrast
+        ? colorScheme.outlineVariant
+        : colorScheme.outline,
+  );
+
   return OutlinedButtonThemeData(
-    style: OutlinedButton.styleFrom(
-      side: BorderSide(
-        color: colorScheme.isHighContrast
-            ? colorScheme.outlineVariant
-            : colorScheme.outline,
-      ),
-      // backgroundColor: colorScheme.surface, // defaults to transparent
-      foregroundColor: colorScheme.onSurface,
-      iconColor: colorScheme.onSurface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(kYaruButtonRadius),
-      ),
-    ).merge(_createCommonButtonStyle()),
+    style:
+        OutlinedButton.styleFrom(
+              // backgroundColor: colorScheme.surface, // defaults to transparent
+              foregroundColor: colorScheme.onSurface,
+              iconColor: colorScheme.onSurface,
+              disabledForegroundColor: _disabledLabelColor(colorScheme),
+              disabledIconColor: _disabledLabelColor(colorScheme),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(kYaruButtonRadius),
+              ),
+            )
+            .copyWith(
+              side: WidgetStateBorderSide.resolveWith(
+                (states) => states.contains(WidgetState.disabled)
+                    ? side.copyWith(color: _disabledOutlineColor(colorScheme))
+                    : side,
+              ),
+            )
+            .merge(_createCommonButtonStyle()),
   );
 }
 
-TextButtonThemeData _createTextButtonTheme({
-  required ColorScheme colorScheme,
-  required Color disabledColor,
-}) {
+TextButtonThemeData _createTextButtonTheme(ColorScheme colorScheme) {
   return TextButtonThemeData(
     style: TextButton.styleFrom(
       iconColor: colorScheme.primary,
       foregroundColor: colorScheme.primary,
+      disabledForegroundColor: _disabledLabelColor(colorScheme),
+      disabledIconColor: _disabledLabelColor(colorScheme),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(kYaruButtonRadius),
       ),
@@ -205,13 +211,16 @@ ElevatedButtonThemeData _createElevatedButtonTheme({
   required Color color,
   required ColorScheme colorScheme,
   Color? textColor,
-  required Color disabledColor,
 }) {
   return ElevatedButtonThemeData(
     style: ElevatedButton.styleFrom(
       backgroundColor: color,
       foregroundColor: textColor ?? contrastColor(color),
       iconColor: textColor ?? contrastColor(color),
+      // A faint tint of its own colour, unlike disabled filled buttons.
+      disabledBackgroundColor: color.withValues(alpha: 0.15),
+      disabledForegroundColor: _disabledLabelColor(colorScheme),
+      disabledIconColor: _disabledLabelColor(colorScheme),
       elevation: 0,
       shadowColor: Colors.transparent,
       shape: RoundedRectangleBorder(
@@ -224,13 +233,13 @@ ElevatedButtonThemeData _createElevatedButtonTheme({
   );
 }
 
-FilledButtonThemeData _createFilledButtonTheme({
-  required ColorScheme colorScheme,
-  required Color disabledColor,
-}) {
+FilledButtonThemeData _createFilledButtonTheme(ColorScheme colorScheme) {
   return FilledButtonThemeData(
     style: FilledButton.styleFrom(
-      disabledBackgroundColor: colorScheme.onSurface.withValues(alpha: 0.12),
+      // Fainter than the enabled fill, since the label alone barely changes.
+      disabledBackgroundColor: colorScheme.onSurface.withValues(alpha: 0.05),
+      disabledForegroundColor: _disabledLabelColor(colorScheme),
+      disabledIconColor: _disabledLabelColor(colorScheme),
       backgroundColor: colorScheme.onSurface.withValues(alpha: 0.1),
       surfaceTintColor: colorScheme.onSurface.withValues(alpha: 0.1),
       foregroundColor: colorScheme.onSurface,
@@ -246,15 +255,13 @@ FilledButtonThemeData _createFilledButtonTheme({
   );
 }
 
-IconButtonThemeData _createIconButtonTheme({
-  required ColorScheme colorScheme,
-  required Color disabledColor,
-}) {
+IconButtonThemeData _createIconButtonTheme(ColorScheme colorScheme) {
   return IconButtonThemeData(
     style:
         IconButton.styleFrom(
           padding: EdgeInsets.zero,
           foregroundColor: colorScheme.onSurface,
+          disabledForegroundColor: _disabledLabelColor(colorScheme),
           highlightColor: colorScheme.onSurface.withValues(alpha: 0.05),
           surfaceTintColor: colorScheme.surface,
           fixedSize: const Size(kYaruButtonHeight, kYaruButtonHeight),
@@ -264,10 +271,7 @@ IconButtonThemeData _createIconButtonTheme({
           iconSize: kYaruIconSize,
         ).merge(
           _createCommonButtonStyle().copyWith(
-            iconColor: _createCommonButtonIconColor(
-              colorScheme: colorScheme,
-              disabledColor: disabledColor,
-            ),
+            iconColor: _createCommonButtonIconColor(colorScheme),
           ),
         ),
   );
@@ -282,11 +286,33 @@ MenuButtonThemeData _createMenuItemTheme(
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       alignment: Alignment.center,
       textStyle: WidgetStatePropertyAll(textTheme.bodyMedium),
+      foregroundColor: _orDisabledLabelColor(
+        colorScheme.onSurface,
+        colorScheme,
+      ),
+      iconColor: _orDisabledLabelColor(
+        colorScheme.onSurfaceVariant,
+        colorScheme,
+      ),
       maximumSize: const WidgetStatePropertyAll(
         Size(999, kYaruButtonHeight + 10),
       ),
       minimumSize: const WidgetStatePropertyAll(
         Size(20, kYaruButtonHeight + 10),
+      ),
+    ),
+  );
+}
+
+SegmentedButtonThemeData _createSegmentedButtonTheme(ColorScheme colorScheme) {
+  return SegmentedButtonThemeData(
+    style: ButtonStyle(
+      foregroundColor: WidgetStateColor.resolveWith(
+        (states) => states.contains(WidgetState.disabled)
+            ? _disabledLabelColor(colorScheme)
+            : states.contains(WidgetState.selected)
+            ? colorScheme.onSecondaryContainer
+            : colorScheme.onSurface,
       ),
     ),
   );
@@ -307,8 +333,9 @@ ToggleButtonsThemeData _createToggleButtonsTheme(ColorScheme colorScheme) {
     selectedColor: colorScheme.onSurface,
     selectedBorderColor: colorScheme.isHighContrast
         ? colorScheme.outlineVariant
-        : null,
-    fillColor: colorScheme.outline,
+        : colorScheme.outline,
+    fillColor: _neutralFillColor(colorScheme),
+    disabledColor: _disabledLabelColor(colorScheme),
     hoverColor: colorScheme.onSurface.withValues(alpha: 0.05),
   );
 }
@@ -512,10 +539,17 @@ Color contrastColor(Color color) =>
 Color _createMenuBg(ColorScheme colorScheme) =>
     colorScheme.surface.scale(lightness: colorScheme.isLight ? 0 : -0.2);
 
-PopupMenuThemeData _createPopupMenuTheme(ColorScheme colorScheme) {
+PopupMenuThemeData _createPopupMenuTheme(
+  ColorScheme colorScheme,
+  TextTheme textTheme,
+) {
   final bgColor = _createMenuBg(colorScheme);
   return PopupMenuThemeData(
     color: bgColor,
+    labelTextStyle: _withDisabledLabelColor(
+      textTheme.labelLarge!.copyWith(color: colorScheme.onSurface),
+      colorScheme,
+    ),
     surfaceTintColor: bgColor,
     shape: OutlineInputBorder(
       borderRadius: BorderRadius.circular(10),
@@ -579,16 +613,30 @@ DropdownMenuThemeData _createDropdownMenuTheme(ColorScheme colorScheme) {
   );
 }
 
-NavigationBarThemeData _createNavigationBarTheme(ColorScheme colorScheme) {
+NavigationBarThemeData _createNavigationBarTheme(
+  ColorScheme colorScheme,
+  TextTheme textTheme,
+) {
   return NavigationBarThemeData(
     height: kYaruNavigationBarHeight,
     backgroundColor: colorScheme.surface,
     surfaceTintColor: colorScheme.surface,
     indicatorColor: colorScheme.onSurface.withValues(alpha: 0.1),
     iconTheme: WidgetStateProperty.resolveWith(
-      (states) => states.contains(WidgetState.selected)
+      (states) => states.contains(WidgetState.disabled)
+          ? IconThemeData(color: _disabledLabelColor(colorScheme))
+          : states.contains(WidgetState.selected)
           ? IconThemeData(color: colorScheme.onSurface)
           : IconThemeData(color: colorScheme.onSurface.withValues(alpha: 0.8)),
+    ),
+    labelTextStyle: WidgetStateProperty.resolveWith(
+      (states) => textTheme.labelMedium?.copyWith(
+        color: states.contains(WidgetState.disabled)
+            ? _disabledLabelColor(colorScheme)
+            : states.contains(WidgetState.selected)
+            ? colorScheme.onSurface
+            : colorScheme.onSurfaceVariant,
+      ),
     ),
   );
 }
@@ -670,12 +718,9 @@ ChipThemeData _createChipTheme({
       (s) => BorderSide(
         color: s.contains(WidgetState.selected)
             ? selectedBackgroundColor.withValues(alpha: isHC ? 1 : 0.1)
-            : (isHC ? colorScheme.outlineVariant : colorScheme.outline)
-                  .withValues(
-                    alpha: s.contains(WidgetState.disabled)
-                        ? (isHC ? 0.3 : 0.7)
-                        : 1,
-                  ),
+            : s.contains(WidgetState.disabled)
+            ? _disabledOutlineColor(colorScheme)
+            : (isHC ? colorScheme.outlineVariant : colorScheme.outline),
       ),
     ),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(100)),
@@ -693,7 +738,8 @@ ThemeData createYaruTheme({
 }) {
   final dividerColor = colorScheme.isHighContrast
       ? colorScheme.outlineVariant
-      : colorScheme.outline.scale(lightness: colorScheme.isLight ? 0.1 : -0.06);
+      : _neutralFillColor(colorScheme)
+            .scale(lightness: colorScheme.isLight ? 0.1 : -0.06);
   final textTheme = createTextTheme(
     textColor: colorScheme.onSurface,
     fontFamily: fontFamily,
@@ -722,29 +768,18 @@ ThemeData createYaruTheme({
     textTheme: textTheme,
     applyElevationOverlayColor: colorScheme.isDark,
     buttonTheme: _buttonThemeData,
-    outlinedButtonTheme: _createOutlinedButtonTheme(
-      colorScheme: colorScheme,
-      disabledColor: themeData.disabledColor,
-    ),
+    outlinedButtonTheme: _createOutlinedButtonTheme(colorScheme),
     elevatedButtonTheme: _createElevatedButtonTheme(
       color: elevatedButtonColor ?? colorScheme.primary,
       colorScheme: colorScheme,
       textColor: elevatedButtonTextColor,
-      disabledColor: themeData.disabledColor,
     ),
-    filledButtonTheme: _createFilledButtonTheme(
-      colorScheme: colorScheme,
-      disabledColor: themeData.disabledColor,
-    ),
-    textButtonTheme: _createTextButtonTheme(
-      colorScheme: colorScheme,
-      disabledColor: themeData.disabledColor,
-    ),
-    iconButtonTheme: _createIconButtonTheme(
-      colorScheme: colorScheme,
-      disabledColor: themeData.disabledColor,
-    ),
+    filledButtonTheme: _createFilledButtonTheme(colorScheme),
+    textButtonTheme: _createTextButtonTheme(colorScheme),
+    iconButtonTheme: _createIconButtonTheme(colorScheme),
+    disabledColor: _disabledLabelColor(colorScheme),
     menuButtonTheme: _createMenuItemTheme(colorScheme, textTheme),
+    segmentedButtonTheme: _createSegmentedButtonTheme(colorScheme),
     switchTheme: _createSwitchTheme(colorScheme),
     checkboxTheme: _createCheckBoxTheme(colorScheme),
     radioTheme: _createRadioTheme(colorScheme),
@@ -766,10 +801,10 @@ ThemeData createYaruTheme({
     textSelectionTheme: _createTextSelectionTheme(colorScheme),
     dropdownMenuTheme: _createDropdownMenuTheme(colorScheme),
     menuTheme: _createMenuTheme(colorScheme),
-    popupMenuTheme: _createPopupMenuTheme(colorScheme),
+    popupMenuTheme: _createPopupMenuTheme(colorScheme, textTheme),
     tooltipTheme: _tooltipThemeData,
     bottomAppBarTheme: BottomAppBarThemeData(color: colorScheme.surface),
-    navigationBarTheme: _createNavigationBarTheme(colorScheme),
+    navigationBarTheme: _createNavigationBarTheme(colorScheme, textTheme),
     navigationRailTheme: _createNavigationRailTheme(colorScheme),
     dividerTheme: DividerThemeData(
       color: dividerColor,
@@ -835,6 +870,42 @@ CardThemeData _createCardTheme(ColorScheme colorScheme) {
   return CardThemeData(color: _cardColor(colorScheme));
 }
 
+/// The border of disabled outlined controls, matching disabled radios and
+/// checkboxes.
+Color _disabledOutlineColor(ColorScheme colorScheme) =>
+    colorScheme.isHighContrast
+    ? colorScheme.outlineVariant.withValues(alpha: 0.6)
+    : colorScheme.onSurface.withValues(alpha: 0.1);
+
+/// The text and icons of disabled controls. Disabled outlines and fills are
+/// faint, so this keeps at least 4.5:1 against the page and disabled fills.
+Color _disabledLabelColor(ColorScheme colorScheme) =>
+    colorScheme.onSurface.withValues(alpha: colorScheme.isLight ? 0.75 : 0.58);
+
+/// [color], or [_disabledLabelColor] when disabled.
+WidgetStateColor _orDisabledLabelColor(Color color, ColorScheme colorScheme) =>
+    WidgetStateColor.resolveWith(
+      (states) => states.contains(WidgetState.disabled)
+          ? _disabledLabelColor(colorScheme)
+          : color,
+    );
+
+/// [style], in [_disabledLabelColor] when disabled.
+WidgetStateTextStyle _withDisabledLabelColor(
+  TextStyle style,
+  ColorScheme colorScheme,
+) => WidgetStateTextStyle.resolveWith(
+  (states) => states.contains(WidgetState.disabled)
+      ? style.copyWith(color: _disabledLabelColor(colorScheme))
+      : style,
+);
+
+/// A surface-tinted grey for selected fills and dividers.
+Color _neutralFillColor(ColorScheme colorScheme) =>
+    const [Colors.black, Colors.white].contains(colorScheme.outline)
+    ? colorScheme.outline
+    : colorScheme.surface.scale(lightness: colorScheme.isLight ? -0.2 : 0.14);
+
 Color _cardColor(ColorScheme colorScheme) =>
     colorScheme.surface.scale(lightness: colorScheme.isLight ? -0.05 : 0.05);
 
@@ -885,7 +956,7 @@ ThemeData createYaruLightTheme({
     onSurfaceVariant: darkBaseColor.scale(lightness: 0.2),
     outline: primaryColor == Colors.white
         ? Colors.black
-        : lightBaseColor.scale(lightness: -0.2),
+        : lightBaseColor.scale(lightness: -0.435),
     outlineVariant: Colors.black,
     scrim: Colors.black,
   );
@@ -948,7 +1019,7 @@ ThemeData createYaruDarkTheme({
     onSurfaceVariant: lightBaseColor.scale(lightness: -0.1, saturation: 0.1),
     outline: primaryColor == Colors.black
         ? Colors.white
-        : darkBaseColor.scale(lightness: 0.14),
+        : darkBaseColor.scale(lightness: 0.38),
     outlineVariant: Colors.white,
     scrim: Colors.black,
   );

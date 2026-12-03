@@ -52,18 +52,25 @@ class YaruPopupMenuButton<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final style = this.style ?? OutlinedButtonTheme.of(context).style;
     final state = <WidgetState>{if (!enabled) WidgetState.disabled};
     final side = style?.side?.resolve(state);
     final shape =
         style?.shape?.resolve(state) ??
         RoundedRectangleBorder(
-          side: BorderSide(color: Theme.of(context).colorScheme.outline),
+          side: BorderSide(color: theme.colorScheme.outline),
         );
     final mouseCursor =
         WidgetStateProperty.resolveAs(this.mouseCursor, state) ??
         style?.mouseCursor?.resolve(state) ??
         WidgetStateMouseCursor.clickable.resolve(state);
+    final resolvedForeground = style?.foregroundColor?.resolve(state);
+    // Fade with the theme when the style has no distinct disabled colour.
+    final foregroundColor =
+        enabled || resolvedForeground != style?.foregroundColor?.resolve({})
+        ? resolvedForeground
+        : theme.disabledColor;
     return DecoratedBox(
       decoration: ShapeDecoration(shape: shape.copyWith(side: side)),
       child: Material(
@@ -71,7 +78,7 @@ class YaruPopupMenuButton<T> extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         shape: shape,
         child: PopupMenuButton(
-          iconColor: style?.foregroundColor?.resolve({}),
+          iconColor: foregroundColor,
           enabled: enabled,
           elevation: elevation,
           position: position,
@@ -86,35 +93,30 @@ class YaruPopupMenuButton<T> extends StatelessWidget {
           constraints: constraints,
           child: MouseRegion(
             cursor: mouseCursor,
-            child: Opacity(
-              opacity: enabled ? 1 : 0.38,
-              child: Padding(
-                padding: padding,
-                child: DefaultTextStyle.merge(
-                  style: TextStyle(
-                    color:
-                        style?.foregroundColor?.resolve({}) ??
-                        Theme.of(context).colorScheme.onSurface,
-                    fontWeight: FontWeight.w500,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Padding(padding: childPadding, child: child),
-                      SizedBox(
-                        height: kYaruTitleBarItemHeight,
-                        child: showArrow
-                            ? icon ??
-                                  Icon(
-                                    YaruIcons.pan_down,
-                                    color: style?.foregroundColor?.resolve({}),
-                                    semanticLabel: semanticLabel,
-                                  )
-                            : null,
-                      ),
-                    ],
-                  ),
+            child: Padding(
+              padding: padding,
+              child: DefaultTextStyle.merge(
+                style: TextStyle(
+                  color: foregroundColor ?? theme.colorScheme.onSurface,
+                  fontWeight: FontWeight.w500,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Padding(padding: childPadding, child: child),
+                    SizedBox(
+                      height: kYaruTitleBarItemHeight,
+                      child: showArrow
+                          ? icon ??
+                                Icon(
+                                  YaruIcons.pan_down,
+                                  color: foregroundColor,
+                                  semanticLabel: semanticLabel,
+                                )
+                          : null,
+                    ),
+                  ],
                 ),
               ),
             ),

@@ -442,7 +442,9 @@ class _YaruDropdownState<T> extends State<YaruDropdown<T>> {
             child: ExcludeSemantics(
               child: InputDecorator(
                 expands: true,
-                decoration: widget.decoration,
+                decoration: enabled
+                    ? widget.decoration
+                    : widget.decoration.copyWith(enabled: false),
                 isEmpty: selectedIndex == null && widget.child == null,
                 isFocused: _buttonFocused,
               ),
@@ -493,9 +495,16 @@ class _YaruDropdownState<T> extends State<YaruDropdown<T>> {
                         : MainAxisSize.min,
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      DefaultTextStyle(
-                        style: _labelStyle,
-                        child: Flexible(child: label),
+                      // The button's foreground, which fades when disabled.
+                      Flexible(
+                        child: Builder(
+                          builder: (context) => DefaultTextStyle(
+                            style: _labelStyle.copyWith(
+                              color: DefaultTextStyle.of(context).style.color,
+                            ),
+                            child: label,
+                          ),
+                        ),
                       ),
                       const SizedBox(width: 8),
                       const Icon(YaruIcons.pan_down, size: 20),

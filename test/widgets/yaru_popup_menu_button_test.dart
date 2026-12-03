@@ -68,6 +68,27 @@ void main() {
       reason: 'Should preserve parent styles',
     );
   });
+
+  testWidgets('fades when disabled with a style that does not', (tester) async {
+    await tester.pumpScaffold(
+      YaruPopupMenuButton(
+        itemBuilder: (context) => [],
+        enabled: false,
+        style: const ButtonStyle(
+          foregroundColor: WidgetStatePropertyAll(Colors.red),
+        ),
+        child: const Text('Menu'),
+      ),
+      themeMode: ThemeMode.light,
+      size: const Size(104, 48),
+    );
+
+    final textContext = tester.element(find.text('Menu'));
+    expect(
+      DefaultTextStyle.of(textContext).style.color,
+      Theme.of(textContext).disabledColor,
+    );
+  });
 }
 
 final goldenVariant = ValueVariant({
