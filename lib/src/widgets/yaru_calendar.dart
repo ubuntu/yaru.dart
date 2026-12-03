@@ -528,9 +528,7 @@ class _YaruDayPickerState extends State<YaruDayPicker> {
           return _YaruDayButton(
             key: ValueKey(day),
             day: day,
-            today:
-                day.day == widget._currentDate.day &&
-                DateUtils.isSameMonth(day, _displayedMonth),
+            today: DateUtils.isSameDay(day, widget._currentDate),
             selected: DateUtils.isSameDay(day, _selectedDay),
             currentMonth: DateUtils.isSameMonth(day, _displayedMonth),
             focused: gridFocused && DateUtils.isSameDay(day, _focusedDay),
@@ -767,7 +765,7 @@ class _YaruMonthPickerState extends State<_YaruMonthPicker> {
       nextSemanticLabel: widget.nextSemanticLabel,
       itemBuilder: (context, index) {
         final month = DateTime(year, index + 1);
-        final current = widget.currentDate.month == index + 1;
+        final current = DateUtils.isSameMonth(month, widget.currentDate);
         final name = format.format(month);
         return _YaruMonthYearPickerItem(
           today: current,

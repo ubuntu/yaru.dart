@@ -495,6 +495,30 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('highlights today only in its own month and year', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpPicker(tester, initialDate: DateTime(2026, 10, 20));
+      expect(find.bySemanticsLabel(RegExp('Today')), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Previous month'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sep 2026'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('Today')), findsNothing);
+
+      await tester.tap(find.text('Sep 2026'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('2025'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sep 2025'));
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel(RegExp('Current')), findsOneWidget);
+      expect(find.bySemanticsLabel('October, Current'), findsNothing);
+      expect(find.bySemanticsLabel('2026, Current'), findsOneWidget);
+      handle.dispose();
+    });
+
     testWidgets('the day grid is a single tab stop', (tester) async {
       await pumpPicker(tester, initialDate: DateTime(2026, 10, 20));
       await tabToGrid(tester);
