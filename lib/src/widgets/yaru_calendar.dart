@@ -11,9 +11,13 @@ typedef DateTimeCallback = void Function(DateTime datetime);
 
 const int _maxMonthRowCount = 6;
 
-/// Base size of the day picker.
+/// Base size of the day picker, scaled with the text scale factor.
 const double _kPickerWidth = 200;
 const double _kGridHeight = 200;
+
+/// The largest text scale factor the picker grows with. Beyond it, the
+/// picker keeps its size and its labels scale down to fit.
+const double _kMaxPickerScale = 2;
 
 /// Opacity of days that belong to the previous or next month. Dimmed, but
 /// still above the WCAG AA contrast ratio for text (4.5:1) with Yaru themes.
@@ -562,19 +566,24 @@ class _YaruDayPickerState extends State<YaruDayPicker> {
 
   @override
   Widget build(BuildContext context) {
+    final scale = (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(
+      1.0,
+      _kMaxPickerScale,
+    );
+
     return Focus(
       canRequestFocus: false,
       skipTraversal: true,
       onKeyEvent: _handleKeyEvent,
       child: SizedBox(
-        width: _kPickerWidth,
+        width: _kPickerWidth * scale,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             _buildTopbar(),
             const SizedBox(height: 10),
             SizedBox(
-              height: _kGridHeight,
+              height: _kGridHeight * scale,
               child: _yearSelectionMode
                   ? _buildMonthYearSelection()
                   : _buildDaySelection(),
@@ -614,7 +623,12 @@ class _YaruDayHeader extends StatelessWidget {
           color: colorScheme.onSurface.withValues(alpha: 0.2),
           borderRadius: BorderRadius.circular(4.0),
         ),
-        child: Center(child: Text(localizations.narrowWeekdays[index])),
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(localizations.narrowWeekdays[index]),
+          ),
+        ),
       ),
     );
   }
@@ -725,9 +739,12 @@ class _YaruDayButtonState extends State<_YaruDayButton> {
               label: label.toString(),
               child: Center(
                 child: ExcludeSemantics(
-                  child: Text(
-                    localizations.formatDecimal(widget.day.day),
-                    style: TextStyle(color: color),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      localizations.formatDecimal(widget.day.day),
+                      style: TextStyle(color: color),
+                    ),
                   ),
                 ),
               ),
@@ -987,11 +1004,14 @@ class _YaruMonthYearPickerItem extends StatelessWidget {
           label: semanticLabel,
           child: Center(
             child: ExcludeSemantics(
-              child: IconTheme.merge(
-                data: IconThemeData(color: color),
-                child: DefaultTextStyle.merge(
-                  style: TextStyle(color: color),
-                  child: child,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: IconTheme.merge(
+                  data: IconThemeData(color: color),
+                  child: DefaultTextStyle.merge(
+                    style: TextStyle(color: color),
+                    child: child,
+                  ),
                 ),
               ),
             ),

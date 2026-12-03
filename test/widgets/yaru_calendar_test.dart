@@ -837,6 +837,27 @@ void main() {
         );
       });
     }
+
+    for (final textScale in [2.0, 3.0]) {
+      testWidgets('lays out with text scale $textScale', (tester) async {
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(800, 1000);
+        await pumpPicker(
+          tester,
+          initialDate: DateTime(2026, 10, 20),
+          textScale: textScale,
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('31'), findsWidgets);
+
+        await tester.tap(find.byType(OutlinedButton));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 }
 
