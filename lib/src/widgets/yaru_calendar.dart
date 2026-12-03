@@ -375,6 +375,7 @@ class _YaruDayPickerState extends State<YaruDayPicker> {
   void _selectDay(DateTime day) {
     setState(() {
       _selectedDay = day;
+      _focusedDay = day;
       _displayedMonth = DateTime(day.year, day.month);
     });
     widget.onDaySelected?.call(day);

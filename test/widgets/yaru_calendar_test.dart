@@ -640,6 +640,28 @@ void main() {
       expect(primaryFocusLabel(), dayFocusLabel(DateTime(2026, 10, 14)));
     });
 
+    testWidgets('selecting an out-of-month day keeps the focus on it', (
+      tester,
+    ) async {
+      await pumpPicker(tester, initialDate: DateTime(2026, 10, 15));
+      await tabToGrid(tester);
+      // October 1, 2026 is a Thursday: September 29 is three days before.
+      for (var i = 0; i < 2; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+        await tester.pumpAndSettle();
+      }
+      expect(primaryFocusLabel(), dayFocusLabel(DateTime(2026, 10, 1)));
+      for (var i = 0; i < 2; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+        await tester.pumpAndSettle();
+      }
+      expect(primaryFocusLabel(), dayFocusLabel(DateTime(2026, 9, 29)));
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pumpAndSettle();
+      expect(find.text('Sep 2026'), findsOneWidget);
+      expect(primaryFocusLabel(), dayFocusLabel(DateTime(2026, 9, 29)));
+    });
+
     testWidgets('picking a month or a year focuses the day grid', (
       tester,
     ) async {
