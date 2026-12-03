@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -134,19 +135,19 @@ void main() {
             );
             await tester.pumpAndSettle();
             expect(tester.takeException(), isNull);
-            expect(find.text('September 2024'), findsOneWidget);
+            expect(find.text('Sep 2024'), findsOneWidget);
 
             await tester.tap(find.byTooltip('Next month'));
             await tester.pumpAndSettle();
-            expect(find.text('October 2024'), findsOneWidget);
+            expect(find.text('Oct 2024'), findsOneWidget);
             expect(tester.takeException(), isNull);
 
-            await tester.tap(find.text('October 2024'));
+            await tester.tap(find.text('Oct 2024'));
             await tester.pumpAndSettle();
             expect(find.byType(PageView), findsNWidgets(2));
             expect(tester.takeException(), isNull);
 
-            await tester.tap(find.text('October 2024'));
+            await tester.tap(find.text('Oct 2024'));
             await tester.pumpAndSettle();
             expect(find.byType(YaruMonthGrid), findsOneWidget);
             expect(tester.takeException(), isNull);
@@ -173,8 +174,8 @@ void main() {
     );
 
     for (final (initial, label) in [
-      (DateTime(2022), 'March 2023'),
-      (DateTime(2026), 'October 2025'),
+      (DateTime(2022), 'Mar 2023'),
+      (DateTime(2026), 'Oct 2025'),
     ]) {
       testWidgets('clamps initial date $initial to the date range', (
         tester,
@@ -190,6 +191,39 @@ void main() {
       });
     }
 
+    for (final theme in [yaruLight, yaruDark]) {
+      testWidgets('shows the month and year without truncation with '
+          '${theme.brightness.name} theme', (tester) async {
+        // Measure with the real fonts rather than the test font.
+        await _loadYaruFonts();
+        for (var month = 1; month <= DateTime.monthsPerYear; month++) {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: theme,
+              home: Scaffold(
+                body: YaruDayPicker(
+                  key: ValueKey(month),
+                  initialDate: DateTime(2026, month, 1),
+                  firstDate: DateTime(2020),
+                  lastDate: DateTime(2030),
+                ),
+              ),
+            ),
+          );
+          final label = find.descendant(
+            of: find.byType(OutlinedButton),
+            matching: find.byType(Text),
+          );
+          final paragraph = tester.renderObject<RenderParagraph>(label);
+          expect(
+            paragraph.didExceedMaxLines,
+            isFalse,
+            reason: tester.widget<Text>(label).data,
+          );
+        }
+      });
+    }
+
     testWidgets('navigates months across year boundaries without selecting', (
       tester,
     ) async {
@@ -201,10 +235,10 @@ void main() {
       );
       await tester.tap(find.byTooltip('Next month'));
       await tester.pumpAndSettle();
-      expect(find.text('January 2025'), findsOneWidget);
+      expect(find.text('Jan 2025'), findsOneWidget);
       await tester.tap(find.byTooltip('Previous month'));
       await tester.pumpAndSettle();
-      expect(find.text('December 2024'), findsOneWidget);
+      expect(find.text('Dec 2024'), findsOneWidget);
       expect(selections, isEmpty);
     });
 
@@ -223,7 +257,7 @@ void main() {
         await tester.tap(find.text('30').first);
         await tester.pumpAndSettle();
         expect(selections, [DateTime(2024, 5, 15), DateTime(2024, 4, 30)]);
-        expect(find.text('April 2024'), findsOneWidget);
+        expect(find.text('Apr 2024'), findsOneWidget);
       },
     );
 
@@ -246,14 +280,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(PageView), findsNothing);
       expect(find.byType(YaruMonthGrid), findsOneWidget);
-      expect(find.text('June 2024'), findsOneWidget);
+      expect(find.text('Jun 2024'), findsOneWidget);
 
-      await tester.tap(find.text('June 2024'));
+      await tester.tap(find.text('Jun 2024'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('2025'));
       await tester.pumpAndSettle();
       expect(find.byType(YaruMonthGrid), findsOneWidget);
-      expect(find.text('June 2025'), findsOneWidget);
+      expect(find.text('Jun 2025'), findsOneWidget);
       expect(selections, isEmpty);
 
       await tester.tap(find.text('15'));
@@ -264,7 +298,7 @@ void main() {
       tester,
     ) async {
       await pumpPicker(tester, initialDate: DateTime(2024, 12, 15));
-      await tester.tap(find.text('December 2024'));
+      await tester.tap(find.text('Dec 2024'));
       await tester.pumpAndSettle();
       final monthController = tester
           .widget<PageView>(find.byType(PageView).first)
@@ -298,21 +332,13 @@ void main() {
       }
       expect(monthController.page, 0);
       expect(yearController.page, 0);
-      expect(find.text('December 2024'), findsOneWidget);
+      expect(find.text('Dec 2024'), findsOneWidget);
     });
 
     testWidgets(
       'golden images',
       (tester) async {
-        // Yaru references package-qualified font families, while the font manifest
-        // of this package's own tests registers them without the package prefix.
-        final textFont = FontLoader('packages/yaru/Ubuntu')
-          ..addFont(rootBundle.load('assets/fonts/Ubuntu-R.ttf'))
-          ..addFont(rootBundle.load('assets/fonts/Ubuntu-M.ttf'));
-        final iconFont = FontLoader('packages/yaru/YaruIcons')
-          ..addFont(rootBundle.load('assets/yaru_icons.otf'));
-        await textFont.load();
-        await iconFont.load();
+        await _loadYaruFonts();
 
         final variant = goldenVariant.currentValue!;
         final (:initialDate, :monthYearSelection, :hovered, :focused) =
@@ -432,6 +458,8 @@ void main() {
           ),
         );
       }
+      // Shown abbreviated, announced in full.
+      expect(find.text('Oct 2026'), findsOneWidget);
       expect(
         tester.getSemantics(find.bySemanticsLabel('October 2026')),
         isSemantics(
@@ -444,7 +472,7 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text('October 2026'));
+      await tester.tap(find.text('Oct 2026'));
       await tester.pumpAndSettle();
       expect(
         tester.getSemantics(find.bySemanticsLabel('October 2026')),
@@ -505,7 +533,7 @@ void main() {
     testWidgets('marks the current month and year', (tester) async {
       final handle = tester.ensureSemantics();
       await pumpPicker(tester, initialDate: DateTime(2026, 10, 20));
-      await tester.tap(find.text('October 2026'));
+      await tester.tap(find.text('Oct 2026'));
       await tester.pumpAndSettle();
 
       expect(
@@ -528,14 +556,14 @@ void main() {
 
       await tester.tap(find.byTooltip('Previous month'));
       await tester.pumpAndSettle();
-      expect(find.text('September 2026'), findsOneWidget);
+      expect(find.text('Sep 2026'), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp('Today')), findsNothing);
 
-      await tester.tap(find.text('September 2026'));
+      await tester.tap(find.text('Sep 2026'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('2025'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('September 2025'));
+      await tester.tap(find.text('Sep 2025'));
       await tester.pumpAndSettle();
       expect(find.bySemanticsLabel(RegExp('Current')), findsOneWidget);
       expect(find.bySemanticsLabel('October, Current'), findsNothing);
@@ -611,14 +639,14 @@ void main() {
       await press(LogicalKeyboardKey.home, DateTime(2026, 10, 11));
       await press(LogicalKeyboardKey.end, DateTime(2026, 10, 17));
       await press(LogicalKeyboardKey.pageDown, DateTime(2026, 11, 17));
-      expect(find.text('November 2026'), findsOneWidget);
+      expect(find.text('Nov 2026'), findsOneWidget);
       await press(LogicalKeyboardKey.pageUp, DateTime(2026, 10, 17));
       await press(
         LogicalKeyboardKey.pageDown,
         DateTime(2027, 10, 17),
         shift: true,
       );
-      expect(find.text('October 2027'), findsOneWidget);
+      expect(find.text('Oct 2027'), findsOneWidget);
       await press(
         LogicalKeyboardKey.pageUp,
         DateTime(2026, 10, 17),
@@ -631,7 +659,7 @@ void main() {
         await tester.pumpAndSettle();
       }
       expect(primaryFocusLabel(), dayFocusLabel(DateTime(2026, 9, 26)));
-      expect(find.text('September 2026'), findsOneWidget);
+      expect(find.text('Sep 2026'), findsOneWidget);
       expect(selections, isEmpty);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -681,7 +709,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
       await tester.pumpAndSettle();
       expect(primaryFocusLabel(), dayFocusLabel(DateTime(2026, 10, 24)));
-      expect(find.text('October 2026'), findsOneWidget);
+      expect(find.text('Oct 2026'), findsOneWidget);
     });
 
     testWidgets('selecting an out-of-month day keeps the focus on it', (
@@ -702,7 +730,7 @@ void main() {
       expect(primaryFocusLabel(), dayFocusLabel(DateTime(2026, 9, 29)));
       await tester.sendKeyEvent(LogicalKeyboardKey.space);
       await tester.pumpAndSettle();
-      expect(find.text('September 2026'), findsOneWidget);
+      expect(find.text('Sep 2026'), findsOneWidget);
       expect(primaryFocusLabel(), dayFocusLabel(DateTime(2026, 9, 29)));
     });
 
@@ -710,24 +738,24 @@ void main() {
       tester,
     ) async {
       await pumpPicker(tester, initialDate: DateTime(2026, 10, 20));
-      await tester.tap(find.text('October 2026'));
+      await tester.tap(find.text('Oct 2026'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('November'));
       await tester.pumpAndSettle();
-      expect(find.text('November 2026'), findsOneWidget);
+      expect(find.text('Nov 2026'), findsOneWidget);
       expect(primaryFocusLabel(), dayFocusLabel(DateTime(2026, 11, 20)));
 
-      await tester.tap(find.text('November 2026'));
+      await tester.tap(find.text('Nov 2026'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('2027'));
       await tester.pumpAndSettle();
-      expect(find.text('November 2027'), findsOneWidget);
+      expect(find.text('Nov 2027'), findsOneWidget);
       expect(primaryFocusLabel(), dayFocusLabel(DateTime(2027, 11, 20)));
     });
 
     testWidgets('escape leaves the month and year selection', (tester) async {
       await pumpPicker(tester, initialDate: DateTime(2026, 10, 20));
-      Focus.of(tester.element(find.text('October 2026'))).requestFocus();
+      Focus.of(tester.element(find.text('Oct 2026'))).requestFocus();
       await tester.pump();
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
@@ -767,7 +795,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(selections, isEmpty);
 
-      await tester.tap(find.text('October 2026'));
+      await tester.tap(find.text('Oct 2026'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('September'));
       await tester.pumpAndSettle();
@@ -782,11 +810,11 @@ void main() {
         initialDate: DateTime(2026, 11, 20),
         lastDate: DateTime(2027, 3, 15),
       );
-      await tester.tap(find.text('November 2026'));
+      await tester.tap(find.text('Nov 2026'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('2027'));
       await tester.pumpAndSettle();
-      expect(find.text('March 2027'), findsOneWidget);
+      expect(find.text('Mar 2027'), findsOneWidget);
       expect(primaryFocusLabel(), dayFocusLabel(DateTime(2027, 3, 15)));
     });
 
@@ -895,6 +923,18 @@ class _AnyLocaleWidgetsLocalizationsDelegate
 
   @override
   bool shouldReload(_AnyLocaleWidgetsLocalizationsDelegate old) => false;
+}
+
+/// Yaru references package-qualified font families, while the font manifest
+/// of this package's own tests registers them without the package prefix.
+Future<void> _loadYaruFonts() async {
+  final textFont = FontLoader('packages/yaru/Ubuntu')
+    ..addFont(rootBundle.load('assets/fonts/Ubuntu-R.ttf'))
+    ..addFont(rootBundle.load('assets/fonts/Ubuntu-M.ttf'));
+  final iconFont = FontLoader('packages/yaru/YaruIcons')
+    ..addFont(rootBundle.load('assets/yaru_icons.otf'));
+  await textFont.load();
+  await iconFont.load();
 }
 
 final goldenVariant = ValueVariant({

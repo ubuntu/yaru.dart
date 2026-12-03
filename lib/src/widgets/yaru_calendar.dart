@@ -424,6 +424,12 @@ class _YaruDayPickerState extends State<YaruDayPicker> {
     final localizations = MaterialLocalizations.of(context);
     final previousMonth = DateUtils.addMonthsToMonthDate(_displayedMonth, -1);
     final nextMonth = DateUtils.addMonthsToMonthDate(_displayedMonth, 1);
+    // The full month name does not fit the top bar: show it abbreviated, and
+    // announce it in full.
+    final localeName = Localizations.localeOf(context).toString();
+    final shortMonthYear = DateFormat.yMMM(
+      DateFormat.localeExists(localeName) ? localeName : null,
+    ).format(_displayedMonth);
     final monthYear = localizations.formatMonthYear(_displayedMonth);
 
     return Row(
@@ -464,7 +470,7 @@ class _YaruDayPickerState extends State<YaruDayPicker> {
                     children: [
                       Flexible(
                         child: Text(
-                          monthYear,
+                          shortMonthYear,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
