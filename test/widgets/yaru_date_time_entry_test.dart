@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -319,6 +320,46 @@ void main() {
       await tester.pumpAndSettle();
       expect(controller.dateTime, DateTime(2024, 5, 15));
       expect(find.byType(YaruDayPicker), findsNothing);
+    });
+
+    testWidgets('opens below the entry and shows tooltips', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: YaruDateTimeEntry(
+                controller: YaruDateTimeEntryController(
+                  dateTime: DateTime(2024, 5, 10),
+                ),
+                firstDateTime: DateTime(2023),
+                lastDateTime: DateTime(2025),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byIcon(YaruIcons.calendar_month));
+      await tester.pumpAndSettle();
+
+      final entryRect = tester.getRect(find.byType(YaruSegmentedEntry));
+      final calendarRect = tester.getRect(
+        find
+            .ancestor(
+              of: find.byType(YaruDayPicker),
+              matching: find.byType(DecoratedBox),
+            )
+            .last,
+      );
+      expect(calendarRect.topLeft, entryRect.bottomLeft + const Offset(0, 1));
+
+      // A tooltip lays out its own overlay child inside the calendar's.
+      final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(gesture.removePointer);
+      await gesture.addPointer(location: Offset.zero);
+      await gesture.moveTo(tester.getCenter(find.byTooltip('Next month')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Next month'), findsOneWidget);
     });
 
     testWidgets('escape closes the calendar and focuses the entry', (

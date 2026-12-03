@@ -321,7 +321,6 @@ class YaruDateTimeEntryState extends State<_YaruDateTimeEntry> {
   // Used to avoid any controller value change while updating segments
   bool _cancelOnChanged = false;
 
-  final overlayLink = LayerLink();
   final overlayController = OverlayPortalController();
 
   @override
@@ -761,45 +760,49 @@ class YaruDateTimeEntryState extends State<_YaruDateTimeEntry> {
       return child;
     }
 
-    return OverlayPortal(
+    // The calendar contains tooltips, which lay out their own overlay child
+    // from its paint transform: position it during layout rather than with a
+    // CompositedTransformFollower, whose transform is only known when painted.
+    return OverlayPortal.overlayChildLayoutBuilder(
       controller: overlayController,
-      overlayChildBuilder: (context) {
-        return CompositedTransformFollower(
-          targetAnchor: Alignment.bottomLeft,
-          offset: const Offset(0, 1),
-          link: overlayLink,
-          child: Align(
-            alignment: Alignment.topLeft,
-            child: TapRegion(
-              onTapOutside: (_) => overlayController.hide(),
-              // Escape closes the calendar and returns to the entry, and Tab
-              // cycles inside the calendar while it is open.
-              child: CallbackShortcuts(
-                bindings: {
-                  const SingleActivator(LogicalKeyboardKey.escape):
-                      _closeCalendar,
-                },
-                child: FocusScope(
-                  child: _DayPickerOverlay(
-                    firstDate: widget.firstDateTime,
-                    lastDate: widget.lastDateTime,
-                    initialDate: dateTimeController.dateTime,
-                    onDaySelected: (day) {
-                      dateTimeController.dateTime = day.copyWith(
-                        hour: dateTimeController.dateTime?.hour,
-                        minute: dateTimeController.dateTime?.minute,
-                      );
-                      segmentedEntryController?.selectFirstSegment();
-                      _closeCalendar();
-                    },
-                  ),
+      overlayChildBuilder: (context, info) {
+        final entryBottomLeft = MatrixUtils.transformPoint(
+          info.childPaintTransform,
+          Offset(0, info.childSize.height),
+        );
+        return CustomSingleChildLayout(
+          delegate: _CalendarOverlayLayoutDelegate(
+            entryBottomLeft + const Offset(0, 1),
+          ),
+          child: TapRegion(
+            onTapOutside: (_) => overlayController.hide(),
+            // Escape closes the calendar and returns to the entry, and Tab
+            // cycles inside the calendar while it is open.
+            child: CallbackShortcuts(
+              bindings: {
+                const SingleActivator(LogicalKeyboardKey.escape):
+                    _closeCalendar,
+              },
+              child: FocusScope(
+                child: _DayPickerOverlay(
+                  firstDate: widget.firstDateTime,
+                  lastDate: widget.lastDateTime,
+                  initialDate: dateTimeController.dateTime,
+                  onDaySelected: (day) {
+                    dateTimeController.dateTime = day.copyWith(
+                      hour: dateTimeController.dateTime?.hour,
+                      minute: dateTimeController.dateTime?.minute,
+                    );
+                    segmentedEntryController?.selectFirstSegment();
+                    _closeCalendar();
+                  },
                 ),
               ),
             ),
           ),
         );
       },
-      child: CompositedTransformTarget(link: overlayLink, child: child),
+      child: child,
     );
   }
 
@@ -829,6 +832,23 @@ class YaruDateTimeEntryState extends State<_YaruDateTimeEntry> {
       ),
     );
   }
+}
+
+class _CalendarOverlayLayoutDelegate extends SingleChildLayoutDelegate {
+  const _CalendarOverlayLayoutDelegate(this.position);
+
+  final Offset position;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      constraints.loosen();
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) => position;
+
+  @override
+  bool shouldRelayout(_CalendarOverlayLayoutDelegate oldDelegate) =>
+      position != oldDelegate.position;
 }
 
 class _DayPickerOverlay extends StatelessWidget {
