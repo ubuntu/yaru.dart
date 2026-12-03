@@ -1,5 +1,5 @@
 import 'package:flutter/rendering.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:yaru/icons.dart';
 import 'package:yaru/widgets.dart';
@@ -7,6 +7,13 @@ import 'package:yaru/widgets.dart';
 typedef DateTimeCallback = void Function(DateTime datetime);
 
 const int _maxMonthRowCount = 6;
+
+/// Base size of the day picker.
+const double _kPickerWidth = 200;
+const double _kGridHeight = 200;
+
+/// Opacity of days that belong to the previous or next month.
+const double _kOutOfMonthAlpha = .5;
 
 class YaruMonthGrid extends StatelessWidget {
   const YaruMonthGrid({
@@ -21,6 +28,25 @@ class YaruMonthGrid extends StatelessWidget {
   final Widget Function(DateTime day) dayItemBuilder;
 
   final Widget Function(int index)? dayHeaderBuilder;
+
+  /// The days shown by a grid displaying [month], previous and next month
+  /// days included.
+  static List<DateTime> daysOf(
+    DateTime month,
+    MaterialLocalizations localizations,
+  ) {
+    final year = month.year;
+    final monthNumber = month.month;
+    final dayOffset = DateUtils.firstDayOffset(
+      year,
+      monthNumber,
+      localizations,
+    );
+    return List.generate(
+      DateTime.daysPerWeek * _maxMonthRowCount,
+      (i) => DateTime(year, monthNumber, i - dayOffset + 1),
+    );
+  }
 
   List<Widget> _buildHeaderItems(MaterialLocalizations localizations) {
     if (dayHeaderBuilder == null) {
@@ -38,32 +64,13 @@ class YaruMonthGrid extends StatelessWidget {
     return items;
   }
 
-  List<Widget> _buildDayItems(MaterialLocalizations localizations) {
-    final items = <Widget>[];
-
-    final year = displayedMonth.year;
-    final month = displayedMonth.month;
-
-    final dayOffset = DateUtils.firstDayOffset(year, month, localizations);
-    final daysInGrid = DateTime.daysPerWeek * _maxMonthRowCount - dayOffset;
-
-    var day = -dayOffset;
-    while (day < daysInGrid) {
-      day++;
-      final dayToBuild = DateTime(year, month, day);
-      items.add(dayItemBuilder(dayToBuild));
-    }
-
-    return items;
-  }
-
   @override
   Widget build(BuildContext context) {
     final localizations = MaterialLocalizations.of(context);
 
     final items = <Widget>[];
     items.addAll(_buildHeaderItems(localizations));
-    items.addAll(_buildDayItems(localizations));
+    items.addAll(daysOf(displayedMonth, localizations).map(dayItemBuilder));
 
     return GridView.custom(
       physics: const NeverScrollableScrollPhysics(),
@@ -106,6 +113,7 @@ class _YaruMonthGridDelegate extends SliverGridDelegate {
   bool shouldRelayout(_YaruMonthGridDelegate oldDelegate) => false;
 }
 
+/// A calendar to pick a day.
 class YaruDayPicker extends StatefulWidget {
   YaruDayPicker({
     super.key,
@@ -132,59 +140,79 @@ class YaruDayPicker extends StatefulWidget {
 }
 
 class _YaruDayPickerState extends State<YaruDayPicker> {
-  late DateTime displayedMonth;
-  late DateTime? selectedDay;
+  /// Always the first day of the displayed month.
+  late DateTime _displayedMonth;
+  DateTime? _selectedDay;
 
-  bool yearSelectionMode = false;
+  bool _yearSelectionMode = false;
+
+  DateTime get _firstDay => DateUtils.dateOnly(widget.firstDate);
+  DateTime get _lastDay => DateUtils.dateOnly(widget.lastDate);
+  DateTime get _firstMonth => DateTime(_firstDay.year, _firstDay.month);
+  DateTime get _lastMonth => DateTime(_lastDay.year, _lastDay.month);
 
   @override
   void initState() {
-    var initial = widget.initialDate ?? widget._currentDate;
-
-    if (initial.isBefore(widget.firstDate)) {
-      initial = widget.firstDate;
-    } else if (initial.isAfter(widget.lastDate)) {
-      initial = widget.lastDate;
-    }
-
-    displayedMonth = initial;
-    selectedDay = initial;
-
     super.initState();
+
+    final initial = _clampDay(
+      DateUtils.dateOnly(widget.initialDate ?? widget._currentDate),
+    );
+    _displayedMonth = DateTime(initial.year, initial.month);
+    _selectedDay = initial;
+  }
+
+  DateTime _clampDay(DateTime day) {
+    if (day.isBefore(_firstDay)) return _firstDay;
+    if (day.isAfter(_lastDay)) return _lastDay;
+    return day;
+  }
+
+  void _showMonth(DateTime month) {
+    setState(() {
+      _displayedMonth = DateTime(month.year, month.month);
+    });
+  }
+
+  void _selectDay(DateTime day) {
+    setState(() {
+      _selectedDay = day;
+      _displayedMonth = DateTime(day.year, day.month);
+    });
+    widget.onDaySelected?.call(day);
   }
 
   Widget _buildTopbar() {
+    final localizations = MaterialLocalizations.of(context);
+    final previousMonth = DateUtils.addMonthsToMonthDate(_displayedMonth, -1);
+    final nextMonth = DateUtils.addMonthsToMonthDate(_displayedMonth, 1);
+    final monthYear = DateFormat.yMMM().format(_displayedMonth);
+
     return Row(
       children: [
-        if (!yearSelectionMode)
+        if (!_yearSelectionMode)
           YaruIconButton(
-            tooltip: MaterialLocalizations.of(context).previousMonthTooltip,
-            onPressed: () => setState(() {
-              displayedMonth = DateUtils.addMonthsToMonthDate(
-                displayedMonth,
-                -1,
-              );
-            }),
+            tooltip: localizations.previousMonthTooltip,
+            onPressed: () => _showMonth(previousMonth),
             icon: const Icon(YaruIcons.pan_start),
           ),
         Expanded(
           child: Center(
             child: OutlinedButton(
-              onPressed: () => setState(() {
-                yearSelectionMode = !yearSelectionMode;
-              }),
+              onPressed: () =>
+                  setState(() => _yearSelectionMode = !_yearSelectionMode),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Flexible(
                     child: Text(
-                      DateFormat.yMMM().format(displayedMonth),
+                      monthYear,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   const SizedBox(width: 5),
-                  yearSelectionMode
+                  _yearSelectionMode
                       ? const Icon(YaruIcons.pan_up)
                       : const Icon(YaruIcons.pan_down),
                 ],
@@ -192,15 +220,10 @@ class _YaruDayPickerState extends State<YaruDayPicker> {
             ),
           ),
         ),
-        if (!yearSelectionMode)
+        if (!_yearSelectionMode)
           YaruIconButton(
-            tooltip: MaterialLocalizations.of(context).nextMonthTooltip,
-            onPressed: () => setState(() {
-              displayedMonth = DateUtils.addMonthsToMonthDate(
-                displayedMonth,
-                1,
-              );
-            }),
+            tooltip: localizations.nextMonthTooltip,
+            onPressed: () => _showMonth(nextMonth),
             icon: const Icon(YaruIcons.pan_end),
           ),
       ],
@@ -213,24 +236,20 @@ class _YaruDayPickerState extends State<YaruDayPicker> {
       children: [
         Expanded(
           child: _YaruMonthPicker(
-            initialMonth: displayedMonth,
+            displayedMonth: _displayedMonth,
             currentDate: widget._currentDate,
-            firstDate: widget.firstDate,
-            lastDate: widget.lastDate,
-            onMonthSelected: (month) => setState(() {
-              displayedMonth = displayedMonth.copyWith(month: month.month);
-            }),
+            onMonthSelected: (month) =>
+                _showMonth(DateTime(_displayedMonth.year, month)),
           ),
         ),
         Expanded(
           child: _YaruYearPicker(
-            initialYear: displayedMonth,
+            displayedMonth: _displayedMonth,
             currentDate: widget._currentDate,
-            firstDate: widget.firstDate,
-            lastDate: widget.lastDate,
-            onYearSelected: (year) => setState(() {
-              displayedMonth = displayedMonth.copyWith(year: year.year);
-            }),
+            firstMonth: _firstMonth,
+            lastMonth: _lastMonth,
+            onYearSelected: (year) =>
+                _showMonth(DateTime(year, _displayedMonth.month)),
           ),
         ),
       ],
@@ -239,27 +258,16 @@ class _YaruDayPickerState extends State<YaruDayPicker> {
 
   Widget _buildDaySelection() {
     return YaruMonthGrid(
-      displayedMonth: displayedMonth,
-      dayItemBuilder: (day) {
-        final now = widget._currentDate;
-        final selected = DateUtils.isSameDay(day, selectedDay);
-        final currentMonth = DateUtils.isSameMonth(day, displayedMonth);
-        final today = day.day == now.day && currentMonth;
-
-        return _YaruDayButton(
-          day: day,
-          today: today,
-          selected: selected,
-          currentMonth: currentMonth,
-          onTap: () => setState(() {
-            selectedDay = day;
-            if (!DateUtils.isSameMonth(day, displayedMonth)) {
-              displayedMonth = day;
-            }
-            widget.onDaySelected?.call(day);
-          }),
-        );
-      },
+      displayedMonth: _displayedMonth,
+      dayItemBuilder: (day) => _YaruDayButton(
+        day: day,
+        today:
+            day.day == widget._currentDate.day &&
+            DateUtils.isSameMonth(day, _displayedMonth),
+        selected: DateUtils.isSameDay(day, _selectedDay),
+        currentMonth: DateUtils.isSameMonth(day, _displayedMonth),
+        onTap: () => _selectDay(day),
+      ),
       dayHeaderBuilder: (i) => _YaruDayHeader(index: i),
     );
   }
@@ -267,15 +275,15 @@ class _YaruDayPickerState extends State<YaruDayPicker> {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 200,
+      width: _kPickerWidth,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           _buildTopbar(),
           const SizedBox(height: 10),
           SizedBox(
-            height: 200,
-            child: yearSelectionMode
+            height: _kGridHeight,
+            child: _yearSelectionMode
                 ? _buildMonthYearSelection()
                 : _buildDaySelection(),
           ),
@@ -328,22 +336,20 @@ class _YaruDayButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    late final Color? color;
+    final Color color;
+    final Color background;
     if (selected) {
       color = colorScheme.onPrimary.withValues(alpha: currentMonth ? 1 : .5);
-    } else {
-      color = colorScheme.onSurface.withValues(alpha: currentMonth ? 1 : .5);
-    }
-
-    late final Color? background;
-    if (selected) {
       background = colorScheme.primary.withValues(
         alpha: currentMonth ? 1 : .25,
       );
-    } else if (today) {
-      background = colorScheme.onSurface.withValues(alpha: 0.1);
     } else {
-      background = colorScheme.surface.withValues(alpha: 0);
+      color = colorScheme.onSurface.withValues(
+        alpha: currentMonth ? 1 : _kOutOfMonthAlpha,
+      );
+      background = today
+          ? colorScheme.onSurface.withValues(alpha: 0.1)
+          : colorScheme.surface.withValues(alpha: 0);
     }
 
     return Padding(
@@ -368,67 +374,49 @@ class _YaruDayButton extends StatelessWidget {
 
 class _YaruMonthPicker extends StatefulWidget {
   const _YaruMonthPicker({
-    required this.initialMonth,
+    required this.displayedMonth,
     required this.currentDate,
-    required this.firstDate,
-    required this.lastDate,
     required this.onMonthSelected,
   });
 
-  final DateTime initialMonth;
-
+  final DateTime displayedMonth;
   final DateTime currentDate;
-  final DateTime firstDate;
-  final DateTime lastDate;
-  final DateTimeCallback onMonthSelected;
+  final ValueChanged<int> onMonthSelected;
 
   @override
   State<_YaruMonthPicker> createState() => _YaruMonthPickerState();
 }
 
 class _YaruMonthPickerState extends State<_YaruMonthPicker> {
-  late DateTime selectedMonth;
-  late final PageController controller;
-
-  @override
-  void initState() {
-    selectedMonth = widget.initialMonth;
-
-    final validMonth = selectedMonth.month.clamp(1, DateTime.monthsPerYear);
-    selectedMonth = selectedMonth.copyWith(month: validMonth);
-
-    controller = PageController(
-      viewportFraction: .2,
-      initialPage: validMonth - 1,
-      keepPage: false,
-    );
-
-    super.initState();
-  }
+  late final PageController _controller = PageController(
+    viewportFraction: .2,
+    initialPage: widget.displayedMonth.month - 1,
+    keepPage: false,
+  );
 
   @override
   void dispose() {
-    controller.dispose();
+    _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final format = DateFormat.MMMM();
+    final year = widget.displayedMonth.year;
+
     return _YaruMonthYearPicker(
-      controller: controller,
+      controller: _controller,
       itemCount: DateTime.monthsPerYear,
       itemBuilder: (context, index) {
+        final month = DateTime(year, index + 1);
+        final current = widget.currentDate.month == index + 1;
+        final name = format.format(month);
         return _YaruMonthYearPickerItem(
-          today: widget.currentDate.month - 1 == index,
-          selected: selectedMonth.month - 1 == index,
-          onTap: () => setState(() {
-            selectedMonth = selectedMonth.copyWith(month: index + 1);
-            widget.onMonthSelected(selectedMonth);
-            controller.jumpToPage(selectedMonth.month - 1);
-          }),
-          child: Text(
-            DateFormat.MMMM().format(selectedMonth.copyWith(month: index + 1)),
-          ),
+          today: current,
+          selected: DateUtils.isSameMonth(month, widget.displayedMonth),
+          onTap: () => widget.onMonthSelected(index + 1),
+          child: Text(name),
         );
       },
     );
@@ -437,74 +425,52 @@ class _YaruMonthPickerState extends State<_YaruMonthPicker> {
 
 class _YaruYearPicker extends StatefulWidget {
   const _YaruYearPicker({
-    required this.initialYear,
+    required this.displayedMonth,
     required this.currentDate,
-    required this.firstDate,
-    required this.lastDate,
+    required this.firstMonth,
+    required this.lastMonth,
     required this.onYearSelected,
   });
 
-  final DateTime initialYear;
-
+  final DateTime displayedMonth;
   final DateTime currentDate;
-  final DateTime firstDate;
-  final DateTime lastDate;
-  final DateTimeCallback onYearSelected;
+  final DateTime firstMonth;
+  final DateTime lastMonth;
+  final ValueChanged<int> onYearSelected;
 
   @override
   State<_YaruYearPicker> createState() => _YaruYearPickerState();
 }
 
 class _YaruYearPickerState extends State<_YaruYearPicker> {
-  late DateTime selectedYear;
-  late final PageController controller;
-
-  @override
-  void initState() {
-    selectedYear = widget.initialYear;
-
-    if (selectedYear.isBefore(widget.firstDate)) {
-      selectedYear = widget.firstDate;
-    } else if (selectedYear.isAfter(widget.lastDate)) {
-      selectedYear = widget.lastDate;
-    }
-
-    final initialPage = (selectedYear.year - widget.firstDate.year).clamp(
-      0,
-      widget.lastDate.year - widget.firstDate.year,
-    );
-    controller = PageController(
-      viewportFraction: .2,
-      initialPage: initialPage,
-      keepPage: false,
-    );
-
-    super.initState();
-  }
+  late final PageController _controller = PageController(
+    viewportFraction: .2,
+    initialPage: widget.displayedMonth.year - widget.firstMonth.year,
+    keepPage: false,
+  );
 
   @override
   void dispose() {
-    controller.dispose();
+    _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final firstYear = widget.firstMonth.year;
+
     return _YaruMonthYearPicker(
-      controller: controller,
-      itemCount: widget.lastDate.year - widget.firstDate.year + 1,
+      controller: _controller,
+      itemCount: widget.lastMonth.year - firstYear + 1,
       itemBuilder: (context, index) {
+        final year = firstYear + index;
+        final current = widget.currentDate.year == year;
+        final name = year.toString();
         return _YaruMonthYearPickerItem(
-          today: widget.currentDate.year - widget.firstDate.year == index,
-          selected: selectedYear.year - widget.firstDate.year == index,
-          onTap: () {
-            selectedYear = selectedYear.copyWith(
-              year: widget.firstDate.year + index,
-            );
-            widget.onYearSelected(selectedYear);
-            controller.jumpToPage(selectedYear.year - widget.firstDate.year);
-          },
-          child: Text((widget.firstDate.year + index).toString()),
+          today: current,
+          selected: widget.displayedMonth.year == year,
+          onTap: () => widget.onYearSelected(year),
+          child: Text(name),
         );
       },
     );
@@ -550,7 +516,7 @@ class _YaruMonthYearPicker extends StatelessWidget {
               pageSnapping: false,
               controller: controller,
               scrollDirection: Axis.vertical,
-              physics: const BouncingScrollPhysics(), // Add this
+              physics: const BouncingScrollPhysics(),
               itemCount: itemCount,
               itemBuilder: itemBuilder,
             ),
@@ -578,20 +544,20 @@ class _YaruMonthYearPickerItem extends StatelessWidget {
   final bool today;
   final bool selected;
 
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    late Color? color;
+    final Color color;
     if (selected) {
       color = colorScheme.onPrimary;
     } else {
       color = colorScheme.onSurface;
     }
 
-    late Color? background;
+    final Color? background;
     if (selected) {
       background = colorScheme.primary;
     } else if (today) {
