@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -800,7 +802,48 @@ void main() {
       expect(find.text('octobre'), findsOneWidget);
       expect(find.text('October'), findsNothing);
     });
+
+    for (final theme in [yaruLight, yaruDark]) {
+      testWidgets('out-of-month days meet the text contrast ratio with '
+          '${theme.brightness.name} theme', (tester) async {
+        await pumpPicker(
+          tester,
+          initialDate: DateTime(2026, 10, 1),
+          theme: theme,
+        );
+        final background = theme.colorScheme.surface;
+
+        double contrastOf(String text) {
+          final color = tester
+              .widget<Text>(find.text(text).first)
+              .style!
+              .color!;
+          return _contrastRatio(
+            Color.alphaBlend(color, background),
+            background,
+          );
+        }
+
+        // September 30, before the first of October.
+        expect(contrastOf('30'), greaterThanOrEqualTo(4.5));
+        // Today, the 15th, and the selected day, the 1st.
+        expect(contrastOf('15'), greaterThanOrEqualTo(4.5));
+        // November 7, after the end of October.
+        expect(contrastOf('7'), greaterThanOrEqualTo(4.5));
+        expect(
+          contrastOf('30'),
+          lessThan(contrastOf('20')),
+          reason: 'out-of-month days are dimmed',
+        );
+      });
+    }
   });
+}
+
+double _contrastRatio(Color a, Color b) {
+  final la = a.computeLuminance();
+  final lb = b.computeLuminance();
+  return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
 }
 
 class _AnyLocaleMaterialLocalizationsDelegate

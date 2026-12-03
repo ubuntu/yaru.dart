@@ -15,8 +15,9 @@ const int _maxMonthRowCount = 6;
 const double _kPickerWidth = 200;
 const double _kGridHeight = 200;
 
-/// Opacity of days that belong to the previous or next month.
-const double _kOutOfMonthAlpha = .5;
+/// Opacity of days that belong to the previous or next month. Dimmed, but
+/// still above the WCAG AA contrast ratio for text (4.5:1) with Yaru themes.
+const double _kOutOfMonthAlpha = .7;
 
 /// Opacity of days outside of `firstDate` and `lastDate`.
 const double _kDisabledAlpha = .3;
@@ -685,12 +686,8 @@ class _YaruDayButtonState extends State<_YaruDayButton> {
     final Color color;
     final Color background;
     if (widget.selected) {
-      color = colorScheme.onPrimary.withValues(
-        alpha: widget.currentMonth ? 1 : .5,
-      );
-      background = colorScheme.primary.withValues(
-        alpha: widget.currentMonth ? 1 : .25,
-      );
+      color = colorScheme.onPrimary;
+      background = colorScheme.primary;
     } else {
       color = colorScheme.onSurface.withValues(
         alpha: !enabled
