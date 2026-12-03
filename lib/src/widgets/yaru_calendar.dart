@@ -18,6 +18,9 @@ const double _kGridHeight = 200;
 /// Opacity of days that belong to the previous or next month.
 const double _kOutOfMonthAlpha = .5;
 
+/// Opacity of days outside of `firstDate` and `lastDate`.
+const double _kDisabledAlpha = .3;
+
 class YaruMonthGrid extends StatelessWidget {
   const YaruMonthGrid({
     super.key,
@@ -278,19 +281,26 @@ class _YaruDayPickerState extends State<YaruDayPicker> {
     super.dispose();
   }
 
+  bool _isInRange(DateTime day) =>
+      !day.isBefore(_firstDay) && !day.isAfter(_lastDay);
+
   DateTime _clampDay(DateTime day) {
     if (day.isBefore(_firstDay)) return _firstDay;
     if (day.isAfter(_lastDay)) return _lastDay;
     return day;
   }
 
-  /// The day of [month] closest to [preferredDay].
+  DateTime _clampMonth(DateTime month) {
+    if (month.isBefore(_firstMonth)) return _firstMonth;
+    if (month.isAfter(_lastMonth)) return _lastMonth;
+    return month;
+  }
+
+  /// The day of [month] closest to [preferredDay], within the date range.
   DateTime _dayInMonth(DateTime month, int preferredDay) {
     final daysInMonth = DateUtils.getDaysInMonth(month.year, month.month);
-    return DateTime(
-      month.year,
-      month.month,
-      math.min(preferredDay, daysInMonth),
+    return _clampDay(
+      DateTime(month.year, month.month, math.min(preferredDay, daysInMonth)),
     );
   }
 
@@ -329,9 +339,10 @@ class _YaruDayPickerState extends State<YaruDayPicker> {
   }
 
   void _focusDay(DateTime day) {
+    final clamped = _clampDay(day);
     setState(() {
-      _focusedDay = day;
-      _displayedMonth = DateTime(day.year, day.month);
+      _focusedDay = clamped;
+      _displayedMonth = DateTime(clamped.year, clamped.month);
     });
   }
 
@@ -368,7 +379,7 @@ class _YaruDayPickerState extends State<YaruDayPicker> {
 
   void _showMonth(DateTime month) {
     setState(() {
-      _displayedMonth = DateTime(month.year, month.month);
+      _displayedMonth = _clampMonth(DateTime(month.year, month.month));
     });
   }
 
@@ -385,7 +396,7 @@ class _YaruDayPickerState extends State<YaruDayPicker> {
   void _returnToDaySelection(DateTime month) {
     setState(() {
       _yearSelectionMode = false;
-      _displayedMonth = month;
+      _displayedMonth = _clampMonth(month);
       _focusedDay = _dayInMonth(
         _displayedMonth,
         (_selectedDay ?? widget._currentDate).day,
@@ -418,7 +429,9 @@ class _YaruDayPickerState extends State<YaruDayPicker> {
           visible: !_yearSelectionMode,
           child: YaruIconButton(
             tooltip: localizations.previousMonthTooltip,
-            onPressed: () => _showMonth(previousMonth),
+            onPressed: previousMonth.isBefore(_firstMonth)
+                ? null
+                : () => _showMonth(previousMonth),
             icon: Icon(
               YaruIcons.pan_start,
               semanticLabel:
@@ -468,7 +481,9 @@ class _YaruDayPickerState extends State<YaruDayPicker> {
           visible: !_yearSelectionMode,
           child: YaruIconButton(
             tooltip: localizations.nextMonthTooltip,
-            onPressed: () => _showMonth(nextMonth),
+            onPressed: nextMonth.isAfter(_lastMonth)
+                ? null
+                : () => _showMonth(nextMonth),
             icon: Icon(
               YaruIcons.pan_end,
               semanticLabel:
@@ -489,6 +504,8 @@ class _YaruDayPickerState extends State<YaruDayPicker> {
           child: _YaruMonthPicker(
             displayedMonth: _displayedMonth,
             currentDate: widget._currentDate,
+            firstMonth: _firstMonth,
+            lastMonth: _lastMonth,
             previousSemanticLabel:
                 widget.previousMonthsSemanticLabel ?? 'Previous months',
             nextSemanticLabel: widget.nextMonthsSemanticLabel ?? 'Next months',
@@ -526,6 +543,7 @@ class _YaruDayPickerState extends State<YaruDayPicker> {
       child: YaruMonthGrid(
         displayedMonth: _displayedMonth,
         dayItemBuilder: (day) {
+          final enabled = _isInRange(day);
           return _YaruDayButton(
             key: ValueKey(day),
             day: day,
@@ -533,7 +551,7 @@ class _YaruDayPickerState extends State<YaruDayPicker> {
             selected: DateUtils.isSameDay(day, _selectedDay),
             currentMonth: DateUtils.isSameMonth(day, _displayedMonth),
             focused: gridFocused && DateUtils.isSameDay(day, _focusedDay),
-            onTap: () => _selectDay(day),
+            onTap: enabled ? () => _selectDay(day) : null,
           );
         },
         dayHeaderBuilder: (i) => _YaruDayHeader(index: i),
@@ -675,7 +693,11 @@ class _YaruDayButtonState extends State<_YaruDayButton> {
       );
     } else {
       color = colorScheme.onSurface.withValues(
-        alpha: widget.currentMonth ? 1 : _kOutOfMonthAlpha,
+        alpha: !enabled
+            ? _kDisabledAlpha
+            : widget.currentMonth
+            ? 1
+            : _kOutOfMonthAlpha,
       );
       background = widget.today
           ? colorScheme.onSurface.withValues(alpha: 0.1)
@@ -724,6 +746,8 @@ class _YaruMonthPicker extends StatefulWidget {
   const _YaruMonthPicker({
     required this.displayedMonth,
     required this.currentDate,
+    required this.firstMonth,
+    required this.lastMonth,
     required this.previousSemanticLabel,
     required this.nextSemanticLabel,
     required this.currentSemanticLabel,
@@ -732,6 +756,8 @@ class _YaruMonthPicker extends StatefulWidget {
 
   final DateTime displayedMonth;
   final DateTime currentDate;
+  final DateTime firstMonth;
+  final DateTime lastMonth;
   final String previousSemanticLabel;
   final String nextSemanticLabel;
   final String currentSemanticLabel;
@@ -771,13 +797,16 @@ class _YaruMonthPickerState extends State<_YaruMonthPicker> {
         final month = DateTime(year, index + 1);
         final current = DateUtils.isSameMonth(month, widget.currentDate);
         final name = format.format(month);
+        final enabled =
+            !month.isBefore(widget.firstMonth) &&
+            !month.isAfter(widget.lastMonth);
         return _YaruMonthYearPickerItem(
           today: current,
           selected: DateUtils.isSameMonth(month, widget.displayedMonth),
           semanticLabel: current
               ? '$name, ${widget.currentSemanticLabel}'
               : name,
-          onTap: () => widget.onMonthSelected(index + 1),
+          onTap: enabled ? () => widget.onMonthSelected(index + 1) : null,
           child: Text(name),
         );
       },
@@ -866,46 +895,45 @@ class _YaruMonthYearPicker extends StatelessWidget {
   final String previousSemanticLabel;
   final String nextSemanticLabel;
 
-  void _jumpToPreviousPage() {
-    final previousPage = (controller.page?.toInt() ?? 0) - 1;
-    if (previousPage >= 0) {
-      controller.jumpToPage(previousPage);
-    }
-  }
-
-  void _jumpToNextPage() {
-    final nextPage = (controller.page?.toInt() ?? 0) + 1;
-    if (nextPage < itemCount) {
-      controller.jumpToPage(nextPage);
-    }
-  }
+  int get _page => controller.hasClients && controller.position.haveDimensions
+      ? controller.page!.round()
+      : controller.initialPage;
 
   @override
   Widget build(BuildContext context) {
     return FocusTraversalGroup(
-      child: Column(
-        children: [
-          _YaruMonthYearPickerItem(
-            semanticLabel: previousSemanticLabel,
-            onTap: _jumpToPreviousPage,
-            child: const Icon(YaruIcons.pan_up),
+      child: ListenableBuilder(
+        listenable: controller,
+        builder: (context, child) {
+          final page = _page;
+          return Column(
+            children: [
+              _YaruMonthYearPickerItem(
+                semanticLabel: previousSemanticLabel,
+                onTap: page > 0 ? () => controller.jumpToPage(page - 1) : null,
+                child: const Icon(YaruIcons.pan_up),
+              ),
+              child!,
+              _YaruMonthYearPickerItem(
+                semanticLabel: nextSemanticLabel,
+                onTap: page < itemCount - 1
+                    ? () => controller.jumpToPage(page + 1)
+                    : null,
+                child: const Icon(YaruIcons.pan_down),
+              ),
+            ],
+          );
+        },
+        child: Expanded(
+          child: PageView.builder(
+            pageSnapping: false,
+            controller: controller,
+            scrollDirection: Axis.vertical,
+            physics: const BouncingScrollPhysics(),
+            itemCount: itemCount,
+            itemBuilder: itemBuilder,
           ),
-          Expanded(
-            child: PageView.builder(
-              pageSnapping: false,
-              controller: controller,
-              scrollDirection: Axis.vertical,
-              physics: const BouncingScrollPhysics(),
-              itemCount: itemCount,
-              itemBuilder: itemBuilder,
-            ),
-          ),
-          _YaruMonthYearPickerItem(
-            semanticLabel: nextSemanticLabel,
-            onTap: _jumpToNextPage,
-            child: const Icon(YaruIcons.pan_down),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -937,7 +965,9 @@ class _YaruMonthYearPickerItem extends StatelessWidget {
     if (selected) {
       color = colorScheme.onPrimary;
     } else {
-      color = colorScheme.onSurface;
+      color = colorScheme.onSurface.withValues(
+        alpha: enabled ? 1 : _kDisabledAlpha,
+      );
     }
 
     final Color? background;
@@ -960,9 +990,12 @@ class _YaruMonthYearPickerItem extends StatelessWidget {
           label: semanticLabel,
           child: Center(
             child: ExcludeSemantics(
-              child: DefaultTextStyle.merge(
-                style: TextStyle(color: color),
-                child: child,
+              child: IconTheme.merge(
+                data: IconThemeData(color: color),
+                child: DefaultTextStyle.merge(
+                  style: TextStyle(color: color),
+                  child: child,
+                ),
               ),
             ),
           ),

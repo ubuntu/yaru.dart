@@ -465,7 +465,11 @@ void main() {
       tester,
     ) async {
       final handle = tester.ensureSemantics();
-      await pumpPicker(tester, initialDate: DateTime(2026, 10, 20));
+      await pumpPicker(
+        tester,
+        initialDate: DateTime(2026, 10, 20),
+        firstDate: DateTime(2026, 9, 29),
+      );
 
       expect(
         tester.getSemantics(
@@ -483,6 +487,13 @@ void main() {
           find.bySemanticsLabel('Wednesday, September 30, 2026'),
         ),
         isSemantics(isEnabled: true, hasTapAction: true),
+      );
+      // Days before firstDate are disabled.
+      expect(
+        tester.getSemantics(
+          find.bySemanticsLabel('Monday, September 28, 2026'),
+        ),
+        isSemantics(isEnabled: false, hasTapAction: false),
       );
       handle.dispose();
     });
@@ -649,6 +660,26 @@ void main() {
       expect(primaryFocusLabel(), dayFocusLabel(DateTime(2026, 10, 14)));
     });
 
+    testWidgets('keyboard moves stay within the date range', (tester) async {
+      await pumpPicker(
+        tester,
+        initialDate: DateTime(2026, 10, 15),
+        firstDate: DateTime(2026, 10, 13),
+        lastDate: DateTime(2026, 10, 24),
+      );
+      await tabToGrid(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.pageUp);
+      await tester.pumpAndSettle();
+      expect(primaryFocusLabel(), dayFocusLabel(DateTime(2026, 10, 13)));
+      await tester.sendKeyEvent(LogicalKeyboardKey.home);
+      await tester.pumpAndSettle();
+      expect(primaryFocusLabel(), dayFocusLabel(DateTime(2026, 10, 13)));
+      await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+      await tester.pumpAndSettle();
+      expect(primaryFocusLabel(), dayFocusLabel(DateTime(2026, 10, 24)));
+      expect(find.text('October 2026'), findsOneWidget);
+    });
+
     testWidgets('selecting an out-of-month day keeps the focus on it', (
       tester,
     ) async {
@@ -701,6 +732,58 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(YaruMonthGrid), findsOneWidget);
       expect(primaryFocusLabel(), dayFocusLabel(DateTime(2026, 10, 20)));
+    });
+
+    testWidgets('disables controls and days outside of the date range', (
+      tester,
+    ) async {
+      final selections = <DateTime>[];
+      await pumpPicker(
+        tester,
+        initialDate: DateTime(2026, 10, 20),
+        firstDate: DateTime(2026, 10, 10),
+        lastDate: DateTime(2026, 10, 25),
+        onDaySelected: selections.add,
+      );
+      for (final tooltip in ['Previous month', 'Next month']) {
+        expect(
+          tester
+              .widget<IconButton>(
+                find.ancestor(
+                  of: find.byTooltip(tooltip),
+                  matching: find.byType(IconButton),
+                ),
+              )
+              .onPressed,
+          isNull,
+        );
+      }
+      await tester.tap(find.text('5').first);
+      await tester.tap(find.text('26'));
+      await tester.pumpAndSettle();
+      expect(selections, isEmpty);
+
+      await tester.tap(find.text('October 2026'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('September'));
+      await tester.pumpAndSettle();
+      expect(find.byType(YaruMonthGrid), findsNothing);
+    });
+
+    testWidgets('clamps the displayed month when picking a year', (
+      tester,
+    ) async {
+      await pumpPicker(
+        tester,
+        initialDate: DateTime(2026, 11, 20),
+        lastDate: DateTime(2027, 3, 15),
+      );
+      await tester.tap(find.text('November 2026'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('2027'));
+      await tester.pumpAndSettle();
+      expect(find.text('March 2027'), findsOneWidget);
+      expect(primaryFocusLabel(), dayFocusLabel(DateTime(2027, 3, 15)));
     });
 
     testWidgets('uses the widget locale for month names', (tester) async {
