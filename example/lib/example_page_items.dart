@@ -32,6 +32,7 @@ import 'pages/radio_page.dart';
 import 'pages/search_field_page.dart';
 import 'pages/section_page.dart';
 import 'pages/selectable_container_page.dart';
+import 'pages/spin_box_page.dart';
 import 'pages/split_button_page.dart';
 import 'pages/switch_page.dart';
 import 'pages/tab_bar_page.dart';
@@ -367,6 +368,14 @@ final examplePageItems = <PageItem>[
     ),
     pageBuilder: (context) => const DropdownPage(),
     iconBuilder: (context, selected) => const Icon(YaruIcons.pan_down),
+  ),
+  PageItem(
+    title: 'YaruSpinBox',
+    floatingActionButtonBuilder: (_) => const CodeSnippedButton(
+      snippetUrl: 'https://raw.githubusercontent.com/ubuntu/yaru.dart/main/example/lib/pages/spin_box_page.dart',
+    ),
+    pageBuilder: (context) => const SpinBoxPage(),
+    iconBuilder: (context, selected) => const Icon(YaruIcons.plus),
   ),
   PageItem(
     title: 'YaruSplitButton',
