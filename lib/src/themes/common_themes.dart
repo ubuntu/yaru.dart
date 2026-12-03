@@ -870,12 +870,12 @@ CardThemeData _createCardTheme(ColorScheme colorScheme) {
   return CardThemeData(color: _cardColor(colorScheme));
 }
 
-/// The border of disabled outlined controls, matching disabled radios and
-/// checkboxes.
+/// The border of disabled outlined controls. Faint, but strong enough that an
+/// empty disabled field without a label stays visible on white.
 Color _disabledOutlineColor(ColorScheme colorScheme) =>
     colorScheme.isHighContrast
     ? colorScheme.outlineVariant.withValues(alpha: 0.6)
-    : colorScheme.onSurface.withValues(alpha: 0.1);
+    : colorScheme.onSurface.withValues(alpha: colorScheme.isLight ? 0.2 : 0.1);
 
 /// The text and icons of disabled controls. Disabled outlines and fills are
 /// faint, so this keeps at least 4.5:1 against the page and disabled fills.
