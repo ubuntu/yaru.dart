@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:yaru/widgets.dart';
 
 const _options = ['apple', 'apricot', 'banana'];
@@ -144,6 +144,44 @@ void main() {
     expect(announcedMessages(tester), ['apple']);
   });
 
+  testWidgets('uses custom options view and option announcements', (
+    tester,
+  ) async {
+    String? selected;
+    await _pumpAutocomplete(
+      tester,
+      autocomplete: YaruAutocomplete<String>(
+        optionsBuilder: _optionsBuilder,
+        optionAnnouncement: (option) => 'Option $option',
+        optionsViewBuilder: (context, onSelected, options) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final option in options)
+              TextButton(
+                onPressed: () => onSelected(option),
+                child: Text('Custom $option'),
+              ),
+          ],
+        ),
+        onSelected: (option) => selected = option,
+      ),
+    );
+    await _announcementFor(tester, 'ap', '2 options available');
+    expect(find.text('Custom apple'), findsOne);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    expect(announcedMessages(tester), ['Option apple']);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    expect(announcedMessages(tester), ['Option apricot']);
+
+    await tester.tap(find.text('Custom apricot'));
+    await tester.pump();
+    expect(selected, 'apricot');
+  });
+
   testWidgets('typing again resets arrow navigation', (tester) async {
     await _pumpAutocomplete(tester);
     await _announcementFor(tester, 'ap', '2 options available');
@@ -229,5 +267,109 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
     expect(nextFocus.hasFocus, isTrue);
+  });
+
+  testWidgets('tab moves focus past a custom options view', (tester) async {
+    final nextFocus = FocusNode();
+    addTearDown(nextFocus.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              YaruAutocomplete<String>(
+                optionsBuilder: _optionsBuilder,
+                optionsViewBuilder: (context, onSelected, options) => Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final option in options)
+                      TextButton(
+                        onPressed: () => onSelected(option),
+                        child: Text(option),
+                      ),
+                  ],
+                ),
+              ),
+              TextButton(
+                focusNode: nextFocus,
+                onPressed: () {},
+                child: const Text('next'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(TextFormField), 'ap');
+    await tester.pump();
+    expect(find.text('apple'), findsOne);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(nextFocus.hasFocus, isTrue);
+  });
+
+  for (final textDirection in TextDirection.values) {
+    testWidgets('narrow options list aligns to the field start in '
+        '${textDirection.name}', (tester) async {
+      await _pumpAutocomplete(
+        tester,
+        autocomplete: const YaruAutocomplete<String>(
+          optionsBuilder: _optionsBuilder,
+          optionsWidth: 150,
+        ),
+        textDirection: textDirection,
+      );
+      await tester.enterText(find.byType(TextFormField), 'ap');
+      await tester.pump();
+
+      final field = tester.getRect(find.byType(TextFormField));
+      final options = tester.getRect(find.byType(YaruBorderContainer).last);
+      expect(options.width, 150);
+      if (textDirection == TextDirection.rtl) {
+        expect(options.right, field.right);
+      } else {
+        expect(options.left, field.left);
+      }
+    });
+  }
+
+  testWidgets('default options width follows the field when it resizes', (
+    tester,
+  ) async {
+    Future<void> pumpWithWidth(double width, {double? optionsWidth}) {
+      return tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: width,
+                child: YaruAutocomplete<String>(
+                  optionsBuilder: _optionsBuilder,
+                  optionsWidth: optionsWidth,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    double optionsListWidth() =>
+        tester.getSize(find.byType(YaruBorderContainer).last).width;
+
+    await pumpWithWidth(200);
+    await tester.enterText(find.byType(TextFormField), 'ap');
+    await tester.pump();
+    expect(optionsListWidth(), 200);
+
+    await pumpWithWidth(400);
+    expect(optionsListWidth(), 400);
+
+    await pumpWithWidth(300);
+    expect(optionsListWidth(), 300);
+
+    await pumpWithWidth(300, optionsWidth: 150);
+    expect(optionsListWidth(), 150);
   });
 }

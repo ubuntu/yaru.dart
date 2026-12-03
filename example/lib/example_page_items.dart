@@ -1,5 +1,5 @@
 import 'package:collection/collection.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:yaru/yaru.dart';
 
 import 'code_snippet_button.dart';
@@ -15,6 +15,7 @@ import 'pages/color_disk_page.dart';
 import 'pages/date_time_entry_page.dart';
 import 'pages/dialog_page.dart';
 import 'pages/draggable_page.dart';
+import 'pages/dropdown_page.dart';
 import 'pages/expandable_page.dart';
 import 'pages/expansion_panel_page.dart';
 import 'pages/full_color_icons_page.dart';
@@ -32,6 +33,7 @@ import 'pages/radio_page.dart';
 import 'pages/search_field_page.dart';
 import 'pages/section_page.dart';
 import 'pages/selectable_container_page.dart';
+import 'pages/spin_box_page.dart';
 import 'pages/split_button_page.dart';
 import 'pages/switch_page.dart';
 import 'pages/tab_bar_page.dart';
@@ -367,6 +369,22 @@ final examplePageItems = <PageItem>[
     floatingActionButtonBuilder: (_) => const CodeSnippedButton(
       snippetUrl: 'https://raw.githubusercontent.com/ubuntu/yaru.dart/main/example/lib/pages/border_container_page.dart',
     ),
+  ),
+  PageItem(
+    title: 'YaruDropdown',
+    floatingActionButtonBuilder: (_) => const CodeSnippedButton(
+      snippetUrl: 'https://raw.githubusercontent.com/ubuntu/yaru.dart/main/example/lib/pages/dropdown_page.dart',
+    ),
+    pageBuilder: (context) => const DropdownPage(),
+    iconBuilder: (context, selected) => const Icon(YaruIcons.pan_down),
+  ),
+  PageItem(
+    title: 'YaruSpinBox',
+    floatingActionButtonBuilder: (_) => const CodeSnippedButton(
+      snippetUrl: 'https://raw.githubusercontent.com/ubuntu/yaru.dart/main/example/lib/pages/spin_box_page.dart',
+    ),
+    pageBuilder: (context) => const SpinBoxPage(),
+    iconBuilder: (context, selected) => const Icon(YaruIcons.plus),
   ),
   PageItem(
     title: 'YaruSplitButton',
