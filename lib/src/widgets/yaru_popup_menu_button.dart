@@ -65,12 +65,7 @@ class YaruPopupMenuButton<T> extends StatelessWidget {
         WidgetStateProperty.resolveAs(this.mouseCursor, state) ??
         style?.mouseCursor?.resolve(state) ??
         WidgetStateMouseCursor.clickable.resolve(state);
-    final resolvedForeground = style?.foregroundColor?.resolve(state);
-    // Fade with the theme when the style has no distinct disabled colour.
-    final foregroundColor =
-        enabled || resolvedForeground != style?.foregroundColor?.resolve({})
-        ? resolvedForeground
-        : theme.disabledColor;
+    final foregroundColor = style?.foregroundColor?.resolve({});
     return DecoratedBox(
       decoration: ShapeDecoration(shape: shape.copyWith(side: side)),
       child: Material(
@@ -93,30 +88,35 @@ class YaruPopupMenuButton<T> extends StatelessWidget {
           constraints: constraints,
           child: MouseRegion(
             cursor: mouseCursor,
-            child: Padding(
-              padding: padding,
-              child: DefaultTextStyle.merge(
-                style: TextStyle(
-                  color: foregroundColor ?? theme.colorScheme.onSurface,
-                  fontWeight: FontWeight.w500,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Padding(padding: childPadding, child: child),
-                    SizedBox(
-                      height: kYaruTitleBarItemHeight,
-                      child: showArrow
-                          ? icon ??
-                                Icon(
-                                  YaruIcons.pan_down,
-                                  color: foregroundColor,
-                                  semanticLabel: semanticLabel,
-                                )
-                          : null,
-                    ),
-                  ],
+            // Fade the whole content, so children with their own colours fade
+            // too. The theme's disabled opacity keeps default labels readable.
+            child: Opacity(
+              opacity: enabled ? 1 : theme.disabledColor.a,
+              child: Padding(
+                padding: padding,
+                child: DefaultTextStyle.merge(
+                  style: TextStyle(
+                    color: foregroundColor ?? theme.colorScheme.onSurface,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Padding(padding: childPadding, child: child),
+                      SizedBox(
+                        height: kYaruTitleBarItemHeight,
+                        child: showArrow
+                            ? icon ??
+                                  Icon(
+                                    YaruIcons.pan_down,
+                                    color: foregroundColor,
+                                    semanticLabel: semanticLabel,
+                                  )
+                            : null,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

@@ -69,24 +69,25 @@ void main() {
     );
   });
 
-  testWidgets('fades when disabled with a style that does not', (tester) async {
+  testWidgets('fades children with their own colour when disabled', (
+    tester,
+  ) async {
     await tester.pumpScaffold(
       YaruPopupMenuButton(
         itemBuilder: (context) => [],
         enabled: false,
-        style: const ButtonStyle(
-          foregroundColor: WidgetStatePropertyAll(Colors.red),
-        ),
-        child: const Text('Menu'),
+        child: const Text('Menu', style: TextStyle(color: Colors.red)),
       ),
       themeMode: ThemeMode.light,
       size: const Size(104, 48),
     );
 
-    final textContext = tester.element(find.text('Menu'));
+    final opacity = tester.widget<Opacity>(
+      find.ancestor(of: find.text('Menu'), matching: find.byType(Opacity)),
+    );
     expect(
-      DefaultTextStyle.of(textContext).style.color,
-      Theme.of(textContext).disabledColor,
+      opacity.opacity,
+      Theme.of(tester.element(find.text('Menu'))).disabledColor.a,
     );
   });
 }
