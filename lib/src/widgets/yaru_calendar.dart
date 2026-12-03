@@ -122,6 +122,15 @@ class YaruDayPicker extends StatefulWidget {
     required this.firstDate,
     required this.lastDate,
     this.onDaySelected,
+    this.previousMonthSemanticLabel,
+    this.nextMonthSemanticLabel,
+    this.monthYearToggleSemanticLabel,
+    this.previousMonthsSemanticLabel,
+    this.nextMonthsSemanticLabel,
+    this.previousYearsSemanticLabel,
+    this.nextYearsSemanticLabel,
+    this.currentMonthSemanticLabel,
+    this.currentYearSemanticLabel,
   }) : _currentDate = currentDate ?? DateTime.now();
 
   final DateTime? initialDate;
@@ -134,6 +143,34 @@ class YaruDayPicker extends StatefulWidget {
   final DateTime lastDate;
 
   final DateTimeCallback? onDaySelected;
+
+  /// Defaults to [MaterialLocalizations.previousMonthTooltip].
+  final String? previousMonthSemanticLabel;
+
+  /// Defaults to [MaterialLocalizations.nextMonthTooltip].
+  final String? nextMonthSemanticLabel;
+
+  /// Hint of the button switching between days and months and years.
+  /// Defaults to [MaterialLocalizations.selectYearSemanticsLabel].
+  final String? monthYearToggleSemanticLabel;
+
+  /// Defaults to 'Previous months'.
+  final String? previousMonthsSemanticLabel;
+
+  /// Defaults to 'Next months'.
+  final String? nextMonthsSemanticLabel;
+
+  /// Defaults to 'Previous years'.
+  final String? previousYearsSemanticLabel;
+
+  /// Defaults to 'Next years'.
+  final String? nextYearsSemanticLabel;
+
+  /// Appended to the label of the current month. Defaults to 'Current'.
+  final String? currentMonthSemanticLabel;
+
+  /// Appended to the label of the current year. Defaults to 'Current'.
+  final String? currentYearSemanticLabel;
 
   @override
   State<YaruDayPicker> createState() => _YaruDayPickerState();
@@ -194,28 +231,43 @@ class _YaruDayPickerState extends State<YaruDayPicker> {
           YaruIconButton(
             tooltip: localizations.previousMonthTooltip,
             onPressed: () => _showMonth(previousMonth),
-            icon: const Icon(YaruIcons.pan_start),
+            icon: Icon(
+              YaruIcons.pan_start,
+              semanticLabel:
+                  widget.previousMonthSemanticLabel ??
+                  localizations.previousMonthTooltip,
+            ),
           ),
         Expanded(
           child: Center(
             child: OutlinedButton(
               onPressed: () =>
                   setState(() => _yearSelectionMode = !_yearSelectionMode),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(
-                      monthYear,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+              // Merged into the button's semantics node.
+              child: Semantics(
+                expanded: _yearSelectionMode,
+                label: monthYear,
+                hint:
+                    widget.monthYearToggleSemanticLabel ??
+                    localizations.selectYearSemanticsLabel,
+                child: ExcludeSemantics(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          monthYear,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      _yearSelectionMode
+                          ? const Icon(YaruIcons.pan_up)
+                          : const Icon(YaruIcons.pan_down),
+                    ],
                   ),
-                  const SizedBox(width: 5),
-                  _yearSelectionMode
-                      ? const Icon(YaruIcons.pan_up)
-                      : const Icon(YaruIcons.pan_down),
-                ],
+                ),
               ),
             ),
           ),
@@ -224,7 +276,12 @@ class _YaruDayPickerState extends State<YaruDayPicker> {
           YaruIconButton(
             tooltip: localizations.nextMonthTooltip,
             onPressed: () => _showMonth(nextMonth),
-            icon: const Icon(YaruIcons.pan_end),
+            icon: Icon(
+              YaruIcons.pan_end,
+              semanticLabel:
+                  widget.nextMonthSemanticLabel ??
+                  localizations.nextMonthTooltip,
+            ),
           ),
       ],
     );
@@ -238,6 +295,10 @@ class _YaruDayPickerState extends State<YaruDayPicker> {
           child: _YaruMonthPicker(
             displayedMonth: _displayedMonth,
             currentDate: widget._currentDate,
+            previousSemanticLabel:
+                widget.previousMonthsSemanticLabel ?? 'Previous months',
+            nextSemanticLabel: widget.nextMonthsSemanticLabel ?? 'Next months',
+            currentSemanticLabel: widget.currentMonthSemanticLabel ?? 'Current',
             onMonthSelected: (month) =>
                 _showMonth(DateTime(_displayedMonth.year, month)),
           ),
@@ -248,6 +309,10 @@ class _YaruDayPickerState extends State<YaruDayPicker> {
             currentDate: widget._currentDate,
             firstMonth: _firstMonth,
             lastMonth: _lastMonth,
+            previousSemanticLabel:
+                widget.previousYearsSemanticLabel ?? 'Previous years',
+            nextSemanticLabel: widget.nextYearsSemanticLabel ?? 'Next years',
+            currentSemanticLabel: widget.currentYearSemanticLabel ?? 'Current',
             onYearSelected: (year) =>
                 _showMonth(DateTime(year, _displayedMonth.month)),
           ),
@@ -335,6 +400,8 @@ class _YaruDayButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final localizations = MaterialLocalizations.of(context);
+    final enabled = onTap != null;
 
     final Color color;
     final Color background;
@@ -352,6 +419,11 @@ class _YaruDayButton extends StatelessWidget {
           : colorScheme.surface.withValues(alpha: 0);
     }
 
+    final label = StringBuffer(localizations.formatFullDate(day));
+    if (today) {
+      label.write(', ${localizations.currentDateLabel}');
+    }
+
     return Padding(
       padding: const EdgeInsets.all(1.5),
       child: YaruFocusBorder(
@@ -362,8 +434,19 @@ class _YaruDayButton extends StatelessWidget {
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: onTap,
-            child: Center(
-              child: Text(day.day.toString(), style: TextStyle(color: color)),
+            child: Semantics(
+              button: true,
+              selected: selected,
+              enabled: enabled,
+              label: label.toString(),
+              child: Center(
+                child: ExcludeSemantics(
+                  child: Text(
+                    day.day.toString(),
+                    style: TextStyle(color: color),
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -376,11 +459,17 @@ class _YaruMonthPicker extends StatefulWidget {
   const _YaruMonthPicker({
     required this.displayedMonth,
     required this.currentDate,
+    required this.previousSemanticLabel,
+    required this.nextSemanticLabel,
+    required this.currentSemanticLabel,
     required this.onMonthSelected,
   });
 
   final DateTime displayedMonth;
   final DateTime currentDate;
+  final String previousSemanticLabel;
+  final String nextSemanticLabel;
+  final String currentSemanticLabel;
   final ValueChanged<int> onMonthSelected;
 
   @override
@@ -408,6 +497,8 @@ class _YaruMonthPickerState extends State<_YaruMonthPicker> {
     return _YaruMonthYearPicker(
       controller: _controller,
       itemCount: DateTime.monthsPerYear,
+      previousSemanticLabel: widget.previousSemanticLabel,
+      nextSemanticLabel: widget.nextSemanticLabel,
       itemBuilder: (context, index) {
         final month = DateTime(year, index + 1);
         final current = widget.currentDate.month == index + 1;
@@ -415,6 +506,9 @@ class _YaruMonthPickerState extends State<_YaruMonthPicker> {
         return _YaruMonthYearPickerItem(
           today: current,
           selected: DateUtils.isSameMonth(month, widget.displayedMonth),
+          semanticLabel: current
+              ? '$name, ${widget.currentSemanticLabel}'
+              : name,
           onTap: () => widget.onMonthSelected(index + 1),
           child: Text(name),
         );
@@ -429,6 +523,9 @@ class _YaruYearPicker extends StatefulWidget {
     required this.currentDate,
     required this.firstMonth,
     required this.lastMonth,
+    required this.previousSemanticLabel,
+    required this.nextSemanticLabel,
+    required this.currentSemanticLabel,
     required this.onYearSelected,
   });
 
@@ -436,6 +533,9 @@ class _YaruYearPicker extends StatefulWidget {
   final DateTime currentDate;
   final DateTime firstMonth;
   final DateTime lastMonth;
+  final String previousSemanticLabel;
+  final String nextSemanticLabel;
+  final String currentSemanticLabel;
   final ValueChanged<int> onYearSelected;
 
   @override
@@ -462,6 +562,8 @@ class _YaruYearPickerState extends State<_YaruYearPicker> {
     return _YaruMonthYearPicker(
       controller: _controller,
       itemCount: widget.lastMonth.year - firstYear + 1,
+      previousSemanticLabel: widget.previousSemanticLabel,
+      nextSemanticLabel: widget.nextSemanticLabel,
       itemBuilder: (context, index) {
         final year = firstYear + index;
         final current = widget.currentDate.year == year;
@@ -469,6 +571,9 @@ class _YaruYearPickerState extends State<_YaruYearPicker> {
         return _YaruMonthYearPickerItem(
           today: current,
           selected: widget.displayedMonth.year == year,
+          semanticLabel: current
+              ? '$name, ${widget.currentSemanticLabel}'
+              : name,
           onTap: () => widget.onYearSelected(year),
           child: Text(name),
         );
@@ -482,11 +587,15 @@ class _YaruMonthYearPicker extends StatelessWidget {
     required this.controller,
     required this.itemCount,
     required this.itemBuilder,
+    required this.previousSemanticLabel,
+    required this.nextSemanticLabel,
   });
 
   final PageController controller;
   final int itemCount;
   final IndexedWidgetBuilder itemBuilder;
+  final String previousSemanticLabel;
+  final String nextSemanticLabel;
 
   void _jumpToPreviousPage() {
     final previousPage = (controller.page?.toInt() ?? 0) - 1;
@@ -508,6 +617,7 @@ class _YaruMonthYearPicker extends StatelessWidget {
       child: Column(
         children: [
           _YaruMonthYearPickerItem(
+            semanticLabel: previousSemanticLabel,
             onTap: _jumpToPreviousPage,
             child: const Icon(YaruIcons.pan_up),
           ),
@@ -522,6 +632,7 @@ class _YaruMonthYearPicker extends StatelessWidget {
             ),
           ),
           _YaruMonthYearPickerItem(
+            semanticLabel: nextSemanticLabel,
             onTap: _jumpToNextPage,
             child: const Icon(YaruIcons.pan_down),
           ),
@@ -534,12 +645,14 @@ class _YaruMonthYearPicker extends StatelessWidget {
 class _YaruMonthYearPickerItem extends StatelessWidget {
   const _YaruMonthYearPickerItem({
     required this.child,
+    required this.semanticLabel,
     this.today = false,
     this.selected = false,
     required this.onTap,
   });
 
   final Widget child;
+  final String semanticLabel;
 
   final bool today;
   final bool selected;
@@ -549,6 +662,7 @@ class _YaruMonthYearPickerItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final enabled = onTap != null;
 
     final Color color;
     if (selected) {
@@ -570,10 +684,18 @@ class _YaruMonthYearPickerItem extends StatelessWidget {
       color: background,
       child: InkWell(
         onTap: onTap,
-        child: Center(
-          child: DefaultTextStyle.merge(
-            style: TextStyle(color: color),
-            child: child,
+        child: Semantics(
+          button: true,
+          selected: selected,
+          enabled: enabled,
+          label: semanticLabel,
+          child: Center(
+            child: ExcludeSemantics(
+              child: DefaultTextStyle.merge(
+                style: TextStyle(color: color),
+                child: child,
+              ),
+            ),
           ),
         ),
       ),

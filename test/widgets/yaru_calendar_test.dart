@@ -344,6 +344,138 @@ void main() {
       tags: 'golden',
     );
   });
+
+  group('YaruDayPicker accessibility', () {
+    // A Thursday, so that the week of October 15, 2026 spans two months.
+    final today = DateTime(2026, 10, 15);
+
+    Future<void> pumpPicker(
+      WidgetTester tester, {
+      DateTime? initialDate,
+      DateTime? firstDate,
+      DateTime? lastDate,
+      DateTimeCallback? onDaySelected,
+      ThemeData? theme,
+      double textScale = 1,
+    }) => tester.pumpWidget(
+      MaterialApp(
+        theme: theme,
+        home: Scaffold(
+          body: MediaQuery(
+            data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
+            child: Column(
+              children: [
+                TextButton(onPressed: () {}, child: const Text('before')),
+                YaruDayPicker(
+                  initialDate: initialDate,
+                  currentDate: today,
+                  firstDate: firstDate ?? DateTime(2020),
+                  lastDate: lastDate ?? DateTime(2030, 12, 31),
+                  onDaySelected: onDaySelected,
+                ),
+                TextButton(onPressed: () {}, child: const Text('after')),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    testWidgets('labels the controls', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpPicker(tester, initialDate: DateTime(2026, 10, 15));
+
+      for (final label in ['Previous month', 'Next month']) {
+        expect(
+          tester.getSemantics(find.bySemanticsLabel(label)),
+          isSemantics(
+            label: label,
+            tooltip: label,
+            isButton: true,
+            hasEnabledState: true,
+            isEnabled: true,
+            isFocusable: true,
+            hasTapAction: true,
+            hasFocusAction: true,
+          ),
+        );
+      }
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Oct 2026')),
+        isSemantics(
+          label: 'Oct 2026',
+          hint: 'Select year',
+          isButton: true,
+          hasExpandedState: true,
+          isExpanded: false,
+          hasTapAction: true,
+        ),
+      );
+
+      await tester.tap(find.text('Oct 2026'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Oct 2026')),
+        isSemantics(isExpanded: true, hasTapAction: true),
+      );
+      for (final label in [
+        'Previous months',
+        'Next months',
+        'Previous years',
+        'Next years',
+      ]) {
+        expect(
+          tester.getSemantics(find.bySemanticsLabel(label)),
+          isSemantics(label: label, isButton: true, hasTapAction: true),
+          reason: label,
+        );
+      }
+      handle.dispose();
+    });
+
+    testWidgets('announces days with their full date and today', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpPicker(tester, initialDate: DateTime(2026, 10, 20));
+
+      expect(
+        tester.getSemantics(
+          find.bySemanticsLabel('Thursday, October 15, 2026, Today'),
+        ),
+        isSemantics(isButton: true, isSelected: false, isEnabled: true),
+      );
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Tuesday, October 20, 2026')),
+        isSemantics(isButton: true, isSelected: true, hasTapAction: true),
+      );
+      // Out-of-month days tell their month.
+      expect(
+        tester.getSemantics(
+          find.bySemanticsLabel('Wednesday, September 30, 2026'),
+        ),
+        isSemantics(isEnabled: true, hasTapAction: true),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('marks the current month and year', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpPicker(tester, initialDate: DateTime(2026, 10, 20));
+      await tester.tap(find.text('Oct 2026'));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('October, Current')),
+        isSemantics(isSelected: true),
+      );
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('2026, Current')),
+        isSemantics(isSelected: true),
+      );
+      handle.dispose();
+    });
+  });
 }
 
 final goldenVariant = ValueVariant({
