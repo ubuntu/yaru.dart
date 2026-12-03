@@ -265,7 +265,12 @@ void main() {
         await tester.tap(find.byIcon(YaruIcons.calendar_month));
         await tester.pumpAndSettle();
 
-        expect(focusNode.hasFocus, isTrue);
+        // The calendar takes the focus, on the selected day.
+        expect(focusNode.hasFocus, isFalse);
+        expect(
+          FocusManager.instance.primaryFocus?.debugLabel,
+          'Day ${DateTime(2024, 5, 10)}',
+        );
         final picker = tester.widget<YaruDayPicker>(find.byType(YaruDayPicker));
         expect(picker.initialDate, controller.dateTime);
         expect(picker.firstDate, DateTime(2023));
@@ -314,6 +319,48 @@ void main() {
       await tester.pumpAndSettle();
       expect(controller.dateTime, DateTime(2024, 5, 15));
       expect(find.byType(YaruDayPicker), findsNothing);
+    });
+
+    testWidgets('escape closes the calendar and focuses the entry', (
+      tester,
+    ) async {
+      final initial = DateTime(2024, 5, 10);
+      final controller = YaruDateTimeEntryController(dateTime: initial);
+      final focusNode = FocusNode();
+      addTearDown(focusNode.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: YaruDateTimeEntry(
+              controller: controller,
+              focusNode: focusNode,
+              firstDateTime: DateTime(2023),
+              lastDateTime: DateTime(2025),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byIcon(YaruIcons.calendar_month));
+      await tester.pumpAndSettle();
+      expect(find.byType(YaruDayPicker), findsOneWidget);
+      expect(focusNode.hasFocus, isFalse);
+
+      // Escape first leaves the month and year selection.
+      await tester.tap(find.text('May 2024'));
+      await tester.pumpAndSettle();
+      expect(find.byType(YaruMonthGrid), findsNothing);
+      Focus.of(tester.element(find.text('May 2024'))).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(YaruMonthGrid), findsOneWidget);
+      expect(find.byType(YaruDayPicker), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(YaruDayPicker), findsNothing);
+      expect(focusNode.hasFocus, isTrue);
+      expect(controller.dateTime, initial);
     });
 
     testWidgets('dismisses on outside tap without changing the value', (
@@ -429,7 +476,7 @@ void main() {
     await tester.tap(find.byIcon(YaruIcons.calendar_month));
     await tester.pumpAndSettle();
     expect(firstFocusNode.hasFocus, isFalse);
-    expect(secondFocusNode.hasFocus, isTrue);
+    expect(secondFocusNode.hasFocus, isFalse);
     await tester.tap(find.text('15'));
     await tester.pumpAndSettle();
     expect(secondFocusNode.hasFocus, isTrue);

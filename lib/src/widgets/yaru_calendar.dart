@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:yaru/icons.dart';
@@ -113,7 +116,12 @@ class _YaruMonthGridDelegate extends SliverGridDelegate {
   bool shouldRelayout(_YaruMonthGridDelegate oldDelegate) => false;
 }
 
-/// A calendar to pick a day.
+/// A calendar to pick a day, following the WAI-ARIA date grid pattern.
+///
+/// The day grid is a single tab stop. Inside it, the arrow keys move by day
+/// and week, Home and End go to the start and end of the week, Page Up and
+/// Page Down change the month, and Shift with Page Up and Page Down changes
+/// the year. Escape leaves the month and year selection.
 class YaruDayPicker extends StatefulWidget {
   YaruDayPicker({
     super.key,
@@ -122,6 +130,7 @@ class YaruDayPicker extends StatefulWidget {
     required this.firstDate,
     required this.lastDate,
     this.onDaySelected,
+    this.autofocus = false,
     this.previousMonthSemanticLabel,
     this.nextMonthSemanticLabel,
     this.monthYearToggleSemanticLabel,
@@ -143,6 +152,9 @@ class YaruDayPicker extends StatefulWidget {
   final DateTime lastDate;
 
   final DateTimeCallback? onDaySelected;
+
+  /// Whether the day grid takes the focus once the picker is shown.
+  final bool autofocus;
 
   /// Defaults to [MaterialLocalizations.previousMonthTooltip].
   final String? previousMonthSemanticLabel;
@@ -181,7 +193,62 @@ class _YaruDayPickerState extends State<YaruDayPicker> {
   late DateTime _displayedMonth;
   DateTime? _selectedDay;
 
+  /// The day holding the focus while the grid is focused.
+  DateTime? _focusedDay;
+
   bool _yearSelectionMode = false;
+
+  late final FocusNode _gridFocusNode = FocusNode(debugLabel: 'Day grid');
+
+  late final Map<ShortcutActivator, Intent> _gridShortcuts = {
+    const SingleActivator(LogicalKeyboardKey.arrowLeft):
+        const DirectionalFocusIntent(TraversalDirection.left),
+    const SingleActivator(LogicalKeyboardKey.arrowRight):
+        const DirectionalFocusIntent(TraversalDirection.right),
+    const SingleActivator(LogicalKeyboardKey.arrowUp):
+        const DirectionalFocusIntent(TraversalDirection.up),
+    const SingleActivator(LogicalKeyboardKey.arrowDown):
+        const DirectionalFocusIntent(TraversalDirection.down),
+    const SingleActivator(LogicalKeyboardKey.home): const _WeekEdgeIntent(
+      end: false,
+    ),
+    const SingleActivator(LogicalKeyboardKey.end): const _WeekEdgeIntent(
+      end: true,
+    ),
+    const SingleActivator(LogicalKeyboardKey.pageUp): const _ChangeMonthIntent(
+      -1,
+    ),
+    const SingleActivator(LogicalKeyboardKey.pageDown):
+        const _ChangeMonthIntent(1),
+    const SingleActivator(LogicalKeyboardKey.pageUp, shift: true):
+        const _ChangeMonthIntent(-DateTime.monthsPerYear),
+    const SingleActivator(LogicalKeyboardKey.pageDown, shift: true):
+        const _ChangeMonthIntent(DateTime.monthsPerYear),
+  };
+
+  late final Map<Type, Action<Intent>> _gridActions = {
+    NextFocusIntent: CallbackAction<NextFocusIntent>(
+      onInvoke: (_) {
+        _gridFocusNode.requestFocus();
+        return _gridFocusNode.nextFocus();
+      },
+    ),
+    PreviousFocusIntent: CallbackAction<PreviousFocusIntent>(
+      onInvoke: (_) {
+        _gridFocusNode.requestFocus();
+        return _gridFocusNode.previousFocus();
+      },
+    ),
+    DirectionalFocusIntent: CallbackAction<DirectionalFocusIntent>(
+      onInvoke: (intent) => _moveFocusedDay(_dayOffset(intent.direction)),
+    ),
+    _WeekEdgeIntent: CallbackAction<_WeekEdgeIntent>(
+      onInvoke: (intent) => _moveToWeekEdge(end: intent.end),
+    ),
+    _ChangeMonthIntent: CallbackAction<_ChangeMonthIntent>(
+      onInvoke: (intent) => _moveFocusedMonth(intent.months),
+    ),
+  };
 
   DateTime get _firstDay => DateUtils.dateOnly(widget.firstDate);
   DateTime get _lastDay => DateUtils.dateOnly(widget.lastDate);
@@ -197,12 +264,106 @@ class _YaruDayPickerState extends State<YaruDayPicker> {
     );
     _displayedMonth = DateTime(initial.year, initial.month);
     _selectedDay = initial;
+
+    if (widget.autofocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _gridFocusNode.requestFocus();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _gridFocusNode.dispose();
+    super.dispose();
   }
 
   DateTime _clampDay(DateTime day) {
     if (day.isBefore(_firstDay)) return _firstDay;
     if (day.isAfter(_lastDay)) return _lastDay;
     return day;
+  }
+
+  /// The day of [month] closest to [preferredDay].
+  DateTime _dayInMonth(DateTime month, int preferredDay) {
+    final daysInMonth = DateUtils.getDaysInMonth(month.year, month.month);
+    return DateTime(
+      month.year,
+      month.month,
+      math.min(preferredDay, daysInMonth),
+    );
+  }
+
+  /// The day focused when the grid gains the focus: the selected day, today,
+  /// or the first day of the month, if they are displayed.
+  DateTime _defaultFocusedDay() {
+    if (_selectedDay != null &&
+        DateUtils.isSameMonth(_selectedDay, _displayedMonth)) {
+      return _selectedDay!;
+    }
+    if (DateUtils.isSameMonth(widget._currentDate, _displayedMonth)) {
+      return _dayInMonth(_displayedMonth, widget._currentDate.day);
+    }
+    return _dayInMonth(_displayedMonth, 1);
+  }
+
+  void _handleGridFocusChange(bool focused) {
+    setState(() {
+      if (!focused) {
+        _focusedDay = null;
+      } else if (_focusedDay == null ||
+          !DateUtils.isSameMonth(_focusedDay, _displayedMonth)) {
+        _focusedDay = _defaultFocusedDay();
+      }
+    });
+  }
+
+  int _dayOffset(TraversalDirection direction) {
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return switch (direction) {
+      TraversalDirection.up => -DateTime.daysPerWeek,
+      TraversalDirection.down => DateTime.daysPerWeek,
+      TraversalDirection.left => rtl ? 1 : -1,
+      TraversalDirection.right => rtl ? -1 : 1,
+    };
+  }
+
+  void _focusDay(DateTime day) {
+    setState(() {
+      _focusedDay = day;
+      _displayedMonth = DateTime(day.year, day.month);
+    });
+  }
+
+  void _moveFocusedDay(int days) {
+    final from = _focusedDay ?? _defaultFocusedDay();
+    _focusDay(DateUtils.addDaysToDate(from, days));
+  }
+
+  void _moveToWeekEdge({required bool end}) {
+    final from = _focusedDay ?? _defaultFocusedDay();
+    final firstDayOfWeek = MaterialLocalizations.of(context)
+        .firstDayOfWeekIndex;
+    final weekdayIndex =
+        (from.weekday % DateTime.daysPerWeek -
+            firstDayOfWeek +
+            DateTime.daysPerWeek) %
+        DateTime.daysPerWeek;
+    _focusDay(
+      DateUtils.addDaysToDate(
+        from,
+        end ? DateTime.daysPerWeek - 1 - weekdayIndex : -weekdayIndex,
+      ),
+    );
+  }
+
+  void _moveFocusedMonth(int months) {
+    final from = _focusedDay ?? _defaultFocusedDay();
+    final month = DateUtils.addMonthsToMonthDate(
+      DateTime(from.year, from.month),
+      months,
+    );
+    _focusDay(_dayInMonth(month, from.day));
   }
 
   void _showMonth(DateTime month) {
@@ -219,6 +380,29 @@ class _YaruDayPickerState extends State<YaruDayPicker> {
     widget.onDaySelected?.call(day);
   }
 
+  /// Leaves the month and year selection and moves the focus to the grid.
+  void _returnToDaySelection(DateTime month) {
+    setState(() {
+      _yearSelectionMode = false;
+      _displayedMonth = month;
+      _focusedDay = _dayInMonth(
+        _displayedMonth,
+        (_selectedDay ?? widget._currentDate).day,
+      );
+    });
+    _gridFocusNode.requestFocus();
+  }
+
+  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    if (_yearSelectionMode &&
+        event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.escape) {
+      _returnToDaySelection(_displayedMonth);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
   Widget _buildTopbar() {
     final localizations = MaterialLocalizations.of(context);
     final previousMonth = DateUtils.addMonthsToMonthDate(_displayedMonth, -1);
@@ -227,8 +411,11 @@ class _YaruDayPickerState extends State<YaruDayPicker> {
 
     return Row(
       children: [
-        if (!_yearSelectionMode)
-          YaruIconButton(
+        // Kept in the tree, so that the toggle keeps the focus when the
+        // month and year selection opens.
+        Visibility(
+          visible: !_yearSelectionMode,
+          child: YaruIconButton(
             tooltip: localizations.previousMonthTooltip,
             onPressed: () => _showMonth(previousMonth),
             icon: Icon(
@@ -238,11 +425,13 @@ class _YaruDayPickerState extends State<YaruDayPicker> {
                   localizations.previousMonthTooltip,
             ),
           ),
+        ),
         Expanded(
           child: Center(
             child: OutlinedButton(
-              onPressed: () =>
-                  setState(() => _yearSelectionMode = !_yearSelectionMode),
+              onPressed: () => _yearSelectionMode
+                  ? _returnToDaySelection(_displayedMonth)
+                  : setState(() => _yearSelectionMode = true),
               // Merged into the button's semantics node.
               child: Semantics(
                 expanded: _yearSelectionMode,
@@ -272,8 +461,11 @@ class _YaruDayPickerState extends State<YaruDayPicker> {
             ),
           ),
         ),
-        if (!_yearSelectionMode)
-          YaruIconButton(
+        // Kept in the tree, so that the toggle keeps the focus when the
+        // month and year selection opens.
+        Visibility(
+          visible: !_yearSelectionMode,
+          child: YaruIconButton(
             tooltip: localizations.nextMonthTooltip,
             onPressed: () => _showMonth(nextMonth),
             icon: Icon(
@@ -283,6 +475,7 @@ class _YaruDayPickerState extends State<YaruDayPicker> {
                   localizations.nextMonthTooltip,
             ),
           ),
+        ),
       ],
     );
   }
@@ -300,7 +493,7 @@ class _YaruDayPickerState extends State<YaruDayPicker> {
             nextSemanticLabel: widget.nextMonthsSemanticLabel ?? 'Next months',
             currentSemanticLabel: widget.currentMonthSemanticLabel ?? 'Current',
             onMonthSelected: (month) =>
-                _showMonth(DateTime(_displayedMonth.year, month)),
+                _returnToDaySelection(DateTime(_displayedMonth.year, month)),
           ),
         ),
         Expanded(
@@ -314,7 +507,7 @@ class _YaruDayPickerState extends State<YaruDayPicker> {
             nextSemanticLabel: widget.nextYearsSemanticLabel ?? 'Next years',
             currentSemanticLabel: widget.currentYearSemanticLabel ?? 'Current',
             onYearSelected: (year) =>
-                _showMonth(DateTime(year, _displayedMonth.month)),
+                _returnToDaySelection(DateTime(year, _displayedMonth.month)),
           ),
         ),
       ],
@@ -322,40 +515,69 @@ class _YaruDayPickerState extends State<YaruDayPicker> {
   }
 
   Widget _buildDaySelection() {
-    return YaruMonthGrid(
-      displayedMonth: _displayedMonth,
-      dayItemBuilder: (day) => _YaruDayButton(
-        day: day,
-        today:
-            day.day == widget._currentDate.day &&
-            DateUtils.isSameMonth(day, _displayedMonth),
-        selected: DateUtils.isSameDay(day, _selectedDay),
-        currentMonth: DateUtils.isSameMonth(day, _displayedMonth),
-        onTap: () => _selectDay(day),
+    final gridFocused = _gridFocusNode.hasFocus;
+
+    return FocusableActionDetector(
+      focusNode: _gridFocusNode,
+      shortcuts: _gridShortcuts,
+      actions: _gridActions,
+      onFocusChange: _handleGridFocusChange,
+      child: YaruMonthGrid(
+        displayedMonth: _displayedMonth,
+        dayItemBuilder: (day) {
+          return _YaruDayButton(
+            key: ValueKey(day),
+            day: day,
+            today:
+                day.day == widget._currentDate.day &&
+                DateUtils.isSameMonth(day, _displayedMonth),
+            selected: DateUtils.isSameDay(day, _selectedDay),
+            currentMonth: DateUtils.isSameMonth(day, _displayedMonth),
+            focused: gridFocused && DateUtils.isSameDay(day, _focusedDay),
+            onTap: () => _selectDay(day),
+          );
+        },
+        dayHeaderBuilder: (i) => _YaruDayHeader(index: i),
       ),
-      dayHeaderBuilder: (i) => _YaruDayHeader(index: i),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: _kPickerWidth,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _buildTopbar(),
-          const SizedBox(height: 10),
-          SizedBox(
-            height: _kGridHeight,
-            child: _yearSelectionMode
-                ? _buildMonthYearSelection()
-                : _buildDaySelection(),
-          ),
-        ],
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: _handleKeyEvent,
+      child: SizedBox(
+        width: _kPickerWidth,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildTopbar(),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: _kGridHeight,
+              child: _yearSelectionMode
+                  ? _buildMonthYearSelection()
+                  : _buildDaySelection(),
+            ),
+          ],
+        ),
       ),
     );
   }
+}
+
+class _WeekEdgeIntent extends Intent {
+  const _WeekEdgeIntent({required this.end});
+
+  final bool end;
+}
+
+class _ChangeMonthIntent extends Intent {
+  const _ChangeMonthIntent(this.months);
+
+  final int months;
 }
 
 class _YaruDayHeader extends StatelessWidget {
@@ -380,12 +602,14 @@ class _YaruDayHeader extends StatelessWidget {
   }
 }
 
-class _YaruDayButton extends StatelessWidget {
+class _YaruDayButton extends StatefulWidget {
   const _YaruDayButton({
+    super.key,
     required this.day,
     required this.today,
     required this.selected,
     required this.currentMonth,
+    required this.focused,
     this.onTap,
   });
 
@@ -395,32 +619,72 @@ class _YaruDayButton extends StatelessWidget {
   final bool selected;
   final bool currentMonth;
 
+  /// Whether this day should hold the focus.
+  final bool focused;
+
   final VoidCallback? onTap;
+
+  @override
+  State<_YaruDayButton> createState() => _YaruDayButtonState();
+}
+
+class _YaruDayButtonState extends State<_YaruDayButton> {
+  // Days are not tab stops: the grid is, and moves the focus between days.
+  late final FocusNode _focusNode = FocusNode(
+    skipTraversal: true,
+    debugLabel: 'Day ${widget.day}',
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _maybeRequestFocus();
+  }
+
+  @override
+  void didUpdateWidget(_YaruDayButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _maybeRequestFocus();
+  }
+
+  void _maybeRequestFocus() {
+    if (widget.focused && !_focusNode.hasPrimaryFocus) {
+      _focusNode.requestFocus();
+    }
+  }
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final localizations = MaterialLocalizations.of(context);
-    final enabled = onTap != null;
+    final enabled = widget.onTap != null;
 
     final Color color;
     final Color background;
-    if (selected) {
-      color = colorScheme.onPrimary.withValues(alpha: currentMonth ? 1 : .5);
+    if (widget.selected) {
+      color = colorScheme.onPrimary.withValues(
+        alpha: widget.currentMonth ? 1 : .5,
+      );
       background = colorScheme.primary.withValues(
-        alpha: currentMonth ? 1 : .25,
+        alpha: widget.currentMonth ? 1 : .25,
       );
     } else {
       color = colorScheme.onSurface.withValues(
-        alpha: currentMonth ? 1 : _kOutOfMonthAlpha,
+        alpha: widget.currentMonth ? 1 : _kOutOfMonthAlpha,
       );
-      background = today
+      background = widget.today
           ? colorScheme.onSurface.withValues(alpha: 0.1)
           : colorScheme.surface.withValues(alpha: 0);
     }
 
-    final label = StringBuffer(localizations.formatFullDate(day));
-    if (today) {
+    final label = StringBuffer(localizations.formatFullDate(widget.day));
+    if (widget.today) {
       label.write(', ${localizations.currentDateLabel}');
     }
 
@@ -432,17 +696,19 @@ class _YaruDayButton extends StatelessWidget {
           shape: const CircleBorder(),
           color: background,
           child: InkWell(
+            focusNode: _focusNode,
+            canRequestFocus: enabled,
             customBorder: const CircleBorder(),
-            onTap: onTap,
+            onTap: widget.onTap,
             child: Semantics(
               button: true,
-              selected: selected,
+              selected: widget.selected,
               enabled: enabled,
               label: label.toString(),
               child: Center(
                 child: ExcludeSemantics(
                   child: Text(
-                    day.day.toString(),
+                    widget.day.day.toString(),
                     style: TextStyle(color: color),
                   ),
                 ),

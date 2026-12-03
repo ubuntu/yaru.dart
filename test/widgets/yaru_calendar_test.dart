@@ -224,7 +224,7 @@ void main() {
       },
     );
 
-    testWidgets('selects month and year before returning to day selection', (
+    testWidgets('picking a month or a year returns to day selection', (
       tester,
     ) async {
       final selections = <DateTime>[];
@@ -241,15 +241,18 @@ void main() {
 
       await tester.tap(find.text('June'));
       await tester.pumpAndSettle();
+      expect(find.byType(PageView), findsNothing);
+      expect(find.byType(YaruMonthGrid), findsOneWidget);
+      expect(find.text('Jun 2024'), findsOneWidget);
+
+      await tester.tap(find.text('Jun 2024'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('2025'));
       await tester.pumpAndSettle();
+      expect(find.byType(YaruMonthGrid), findsOneWidget);
       expect(find.text('Jun 2025'), findsOneWidget);
       expect(selections, isEmpty);
 
-      await tester.tap(find.text('Jun 2025'));
-      await tester.pumpAndSettle();
-      expect(find.byType(PageView), findsNothing);
-      expect(find.byType(YaruMonthGrid), findsOneWidget);
       await tester.tap(find.text('15'));
       expect(selections, [DateTime(2025, 6, 15)]);
     });
@@ -381,6 +384,22 @@ void main() {
       ),
     );
 
+    String? primaryFocusLabel() =>
+        FocusManager.instance.primaryFocus?.debugLabel;
+
+    String dayFocusLabel(DateTime day) => 'Day $day';
+
+    Future<void> tabToGrid(WidgetTester tester) async {
+      Focus.of(tester.element(find.text('before'))).requestFocus();
+      await tester.pump();
+      // Through the enabled controls of the top bar, then the grid.
+      for (var i = 0; i < 4; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        if (primaryFocusLabel()?.startsWith('Day ') ?? false) break;
+      }
+    }
+
     testWidgets('labels the controls', (tester) async {
       final handle = tester.ensureSemantics();
       await pumpPicker(tester, initialDate: DateTime(2026, 10, 15));
@@ -474,6 +493,159 @@ void main() {
         isSemantics(isSelected: true),
       );
       handle.dispose();
+    });
+
+    testWidgets('the day grid is a single tab stop', (tester) async {
+      await pumpPicker(tester, initialDate: DateTime(2026, 10, 20));
+      await tabToGrid(tester);
+      expect(primaryFocusLabel(), dayFocusLabel(DateTime(2026, 10, 20)));
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(
+        Focus.of(tester.element(find.text('after'))).hasPrimaryFocus,
+        isTrue,
+      );
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shift);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shift);
+      await tester.pump();
+      expect(primaryFocusLabel(), dayFocusLabel(DateTime(2026, 10, 20)));
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shift);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shift);
+      await tester.pump();
+      expect(
+        tester.widget<YaruIconButton>(find.byType(YaruIconButton).last).tooltip,
+        'Next month',
+      );
+      expect(primaryFocusLabel(), isNot(startsWith('Day')));
+    });
+
+    testWidgets('enters the grid on today without a selection in view', (
+      tester,
+    ) async {
+      await pumpPicker(tester, initialDate: DateTime(2026, 9, 3));
+      await tester.tap(find.byTooltip('Next month'));
+      await tester.pumpAndSettle();
+      await tabToGrid(tester);
+      expect(primaryFocusLabel(), dayFocusLabel(today));
+    });
+
+    testWidgets('moves the focus with the keyboard', (tester) async {
+      final selections = <DateTime>[];
+      await pumpPicker(
+        tester,
+        initialDate: DateTime(2026, 10, 15),
+        onDaySelected: selections.add,
+      );
+      await tabToGrid(tester);
+
+      Future<void> press(
+        LogicalKeyboardKey key,
+        DateTime expected, {
+        bool shift = false,
+      }) async {
+        if (shift) await tester.sendKeyDownEvent(LogicalKeyboardKey.shift);
+        await tester.sendKeyEvent(key);
+        if (shift) await tester.sendKeyUpEvent(LogicalKeyboardKey.shift);
+        await tester.pumpAndSettle();
+        expect(primaryFocusLabel(), dayFocusLabel(expected), reason: '$key');
+      }
+
+      await press(LogicalKeyboardKey.arrowRight, DateTime(2026, 10, 16));
+      await press(LogicalKeyboardKey.arrowLeft, DateTime(2026, 10, 15));
+      await press(LogicalKeyboardKey.arrowDown, DateTime(2026, 10, 22));
+      await press(LogicalKeyboardKey.arrowUp, DateTime(2026, 10, 15));
+      // Weeks start on Sunday with the default localizations.
+      await press(LogicalKeyboardKey.home, DateTime(2026, 10, 11));
+      await press(LogicalKeyboardKey.end, DateTime(2026, 10, 17));
+      await press(LogicalKeyboardKey.pageDown, DateTime(2026, 11, 17));
+      expect(find.text('Nov 2026'), findsOneWidget);
+      await press(LogicalKeyboardKey.pageUp, DateTime(2026, 10, 17));
+      await press(
+        LogicalKeyboardKey.pageDown,
+        DateTime(2027, 10, 17),
+        shift: true,
+      );
+      expect(find.text('Oct 2027'), findsOneWidget);
+      await press(
+        LogicalKeyboardKey.pageUp,
+        DateTime(2026, 10, 17),
+        shift: true,
+      );
+
+      // Crossing into the previous month shows it.
+      for (var i = 0; i < 3; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+        await tester.pumpAndSettle();
+      }
+      expect(primaryFocusLabel(), dayFocusLabel(DateTime(2026, 9, 26)));
+      expect(find.text('Sep 2026'), findsOneWidget);
+      expect(selections, isEmpty);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(selections, [DateTime(2026, 9, 26)]);
+      expect(primaryFocusLabel(), dayFocusLabel(DateTime(2026, 9, 26)));
+    });
+
+    testWidgets('reverses left and right arrows in RTL', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(
+              body: YaruDayPicker(
+                initialDate: DateTime(2026, 10, 15),
+                currentDate: today,
+                firstDate: DateTime(2020),
+                lastDate: DateTime(2030),
+                autofocus: true,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(primaryFocusLabel(), dayFocusLabel(DateTime(2026, 10, 15)));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(primaryFocusLabel(), dayFocusLabel(DateTime(2026, 10, 14)));
+    });
+
+    testWidgets('picking a month or a year focuses the day grid', (
+      tester,
+    ) async {
+      await pumpPicker(tester, initialDate: DateTime(2026, 10, 20));
+      await tester.tap(find.text('Oct 2026'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('November'));
+      await tester.pumpAndSettle();
+      expect(find.text('Nov 2026'), findsOneWidget);
+      expect(primaryFocusLabel(), dayFocusLabel(DateTime(2026, 11, 20)));
+
+      await tester.tap(find.text('Nov 2026'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('2027'));
+      await tester.pumpAndSettle();
+      expect(find.text('Nov 2027'), findsOneWidget);
+      expect(primaryFocusLabel(), dayFocusLabel(DateTime(2027, 11, 20)));
+    });
+
+    testWidgets('escape leaves the month and year selection', (tester) async {
+      await pumpPicker(tester, initialDate: DateTime(2026, 10, 20));
+      Focus.of(tester.element(find.text('Oct 2026'))).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.byType(YaruMonthGrid), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(YaruMonthGrid), findsOneWidget);
+      expect(primaryFocusLabel(), dayFocusLabel(DateTime(2026, 10, 20)));
     });
   });
 }

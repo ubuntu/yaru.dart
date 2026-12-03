@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:yaru/yaru.dart';
 
@@ -739,10 +740,8 @@ class YaruDateTimeEntryState extends State<_YaruDateTimeEntry> {
     );
 
     final calendarOverlayButton = YaruIconButton(
-      onPressed: () {
-        _focusNode.requestFocus();
-        overlayController.show();
-      },
+      // The calendar takes the focus once shown.
+      onPressed: overlayController.show,
       icon: const Icon(YaruIcons.calendar_month),
     );
 
@@ -750,6 +749,11 @@ class YaruDateTimeEntryState extends State<_YaruDateTimeEntry> {
       mainAxisSize: MainAxisSize.min,
       children: [if (widget.type.hasDate) calendarOverlayButton, clearButton],
     );
+  }
+
+  void _closeCalendar() {
+    overlayController.hide();
+    _focusNode.requestFocus();
   }
 
   Widget _maybeBuildOverlayPortal({required Widget child}) {
@@ -768,20 +772,27 @@ class YaruDateTimeEntryState extends State<_YaruDateTimeEntry> {
             alignment: Alignment.topLeft,
             child: TapRegion(
               onTapOutside: (_) => overlayController.hide(),
-              child: FocusTraversalGroup(
-                child: _DayPickerOverlay(
-                  firstDate: widget.firstDateTime,
-                  lastDate: widget.lastDateTime,
-                  initialDate: dateTimeController.dateTime,
-                  onDaySelected: (day) {
-                    dateTimeController.dateTime = day.copyWith(
-                      hour: dateTimeController.dateTime?.hour,
-                      minute: dateTimeController.dateTime?.minute,
-                    );
-                    overlayController.hide();
-                    segmentedEntryController?.selectFirstSegment();
-                    _focusNode.requestFocus();
-                  },
+              // Escape closes the calendar and returns to the entry, and Tab
+              // cycles inside the calendar while it is open.
+              child: CallbackShortcuts(
+                bindings: {
+                  const SingleActivator(LogicalKeyboardKey.escape):
+                      _closeCalendar,
+                },
+                child: FocusScope(
+                  child: _DayPickerOverlay(
+                    firstDate: widget.firstDateTime,
+                    lastDate: widget.lastDateTime,
+                    initialDate: dateTimeController.dateTime,
+                    onDaySelected: (day) {
+                      dateTimeController.dateTime = day.copyWith(
+                        hour: dateTimeController.dateTime?.hour,
+                        minute: dateTimeController.dateTime?.minute,
+                      );
+                      segmentedEntryController?.selectFirstSegment();
+                      _closeCalendar();
+                    },
+                  ),
                 ),
               ),
             ),
@@ -849,6 +860,7 @@ class _DayPickerOverlay extends StatelessWidget {
           lastDate: lastDate,
           initialDate: initialDate,
           onDaySelected: onDaySelected,
+          autofocus: true,
         ),
       ),
     );
