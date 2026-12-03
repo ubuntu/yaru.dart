@@ -313,7 +313,8 @@ void main() {
         await iconFont.load();
 
         final variant = goldenVariant.currentValue!;
-        final (:initialDate, :monthYearSelection, :hovered) = variant.value!;
+        final (:initialDate, :monthYearSelection, :hovered, :focused) =
+            variant.value!;
 
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
@@ -323,6 +324,7 @@ void main() {
             currentDate: DateTime(2025, 6, 15),
             firstDate: DateTime(2023),
             lastDate: DateTime(2026, 12, 31),
+            autofocus: focused,
           ),
           themeMode: variant.themeMode,
           size: const Size(240, 280),
@@ -836,36 +838,49 @@ final goldenVariant = ValueVariant({
     initialDate: DateTime(2024, 5, 10),
     monthYearSelection: false,
     hovered: false,
+    focused: false,
   )),
   ...goldenThemeVariants('leap-february', (
     initialDate: DateTime(2024, 2, 29),
     monthYearSelection: false,
     hovered: false,
+    focused: false,
   )),
   ...goldenThemeVariants('six-week-month', (
     initialDate: DateTime(2024, 3, 31),
     monthYearSelection: false,
     hovered: false,
+    focused: false,
   )),
   ...goldenThemeVariants('day-hovered', (
     initialDate: DateTime(2024, 5, 10),
     monthYearSelection: false,
     hovered: true,
+    focused: false,
+  )),
+  ...goldenThemeVariants('day-focused', (
+    initialDate: DateTime(2024, 5, 10),
+    monthYearSelection: false,
+    hovered: false,
+    focused: true,
   )),
   ...goldenThemeVariants('month-year', (
     initialDate: DateTime(2024, 5, 10),
     monthYearSelection: true,
     hovered: false,
+    focused: false,
   )),
   ...goldenThemeVariants('month-year-first', (
     initialDate: DateTime(2023),
     monthYearSelection: true,
     hovered: false,
+    focused: false,
   )),
   ...goldenThemeVariants('month-year-last', (
     initialDate: DateTime(2026, 12, 15),
     monthYearSelection: true,
     hovered: false,
+    focused: false,
   )),
 });
 
