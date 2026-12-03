@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:yaru/yaru.dart';
 
@@ -131,19 +132,19 @@ void main() {
             );
             await tester.pumpAndSettle();
             expect(tester.takeException(), isNull);
-            expect(find.text('Sep 2024'), findsOneWidget);
+            expect(find.text('September 2024'), findsOneWidget);
 
             await tester.tap(find.byTooltip('Next month'));
             await tester.pumpAndSettle();
-            expect(find.text('Oct 2024'), findsOneWidget);
+            expect(find.text('October 2024'), findsOneWidget);
             expect(tester.takeException(), isNull);
 
-            await tester.tap(find.text('Oct 2024'));
+            await tester.tap(find.text('October 2024'));
             await tester.pumpAndSettle();
             expect(find.byType(PageView), findsNWidgets(2));
             expect(tester.takeException(), isNull);
 
-            await tester.tap(find.text('Oct 2024'));
+            await tester.tap(find.text('October 2024'));
             await tester.pumpAndSettle();
             expect(find.byType(YaruMonthGrid), findsOneWidget);
             expect(tester.takeException(), isNull);
@@ -170,8 +171,8 @@ void main() {
     );
 
     for (final (initial, label) in [
-      (DateTime(2022), 'Mar 2023'),
-      (DateTime(2026), 'Oct 2025'),
+      (DateTime(2022), 'March 2023'),
+      (DateTime(2026), 'October 2025'),
     ]) {
       testWidgets('clamps initial date $initial to the date range', (
         tester,
@@ -198,10 +199,10 @@ void main() {
       );
       await tester.tap(find.byTooltip('Next month'));
       await tester.pumpAndSettle();
-      expect(find.text('Jan 2025'), findsOneWidget);
+      expect(find.text('January 2025'), findsOneWidget);
       await tester.tap(find.byTooltip('Previous month'));
       await tester.pumpAndSettle();
-      expect(find.text('Dec 2024'), findsOneWidget);
+      expect(find.text('December 2024'), findsOneWidget);
       expect(selections, isEmpty);
     });
 
@@ -220,7 +221,7 @@ void main() {
         await tester.tap(find.text('30').first);
         await tester.pumpAndSettle();
         expect(selections, [DateTime(2024, 5, 15), DateTime(2024, 4, 30)]);
-        expect(find.text('Apr 2024'), findsOneWidget);
+        expect(find.text('April 2024'), findsOneWidget);
       },
     );
 
@@ -243,14 +244,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(PageView), findsNothing);
       expect(find.byType(YaruMonthGrid), findsOneWidget);
-      expect(find.text('Jun 2024'), findsOneWidget);
+      expect(find.text('June 2024'), findsOneWidget);
 
-      await tester.tap(find.text('Jun 2024'));
+      await tester.tap(find.text('June 2024'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('2025'));
       await tester.pumpAndSettle();
       expect(find.byType(YaruMonthGrid), findsOneWidget);
-      expect(find.text('Jun 2025'), findsOneWidget);
+      expect(find.text('June 2025'), findsOneWidget);
       expect(selections, isEmpty);
 
       await tester.tap(find.text('15'));
@@ -261,7 +262,7 @@ void main() {
       tester,
     ) async {
       await pumpPicker(tester, initialDate: DateTime(2024, 12, 15));
-      await tester.tap(find.text('Dec 2024'));
+      await tester.tap(find.text('December 2024'));
       await tester.pumpAndSettle();
       final monthController = tester
           .widget<PageView>(find.byType(PageView).first)
@@ -295,7 +296,7 @@ void main() {
       }
       expect(monthController.page, 0);
       expect(yearController.page, 0);
-      expect(find.text('Dec 2024'), findsOneWidget);
+      expect(find.text('December 2024'), findsOneWidget);
     });
 
     testWidgets(
@@ -359,6 +360,7 @@ void main() {
       DateTime? lastDate,
       DateTimeCallback? onDaySelected,
       ThemeData? theme,
+      Locale? locale,
       double textScale = 1,
     }) => tester.pumpWidget(
       MaterialApp(
@@ -369,12 +371,19 @@ void main() {
             child: Column(
               children: [
                 TextButton(onPressed: () {}, child: const Text('before')),
-                YaruDayPicker(
-                  initialDate: initialDate,
-                  currentDate: today,
-                  firstDate: firstDate ?? DateTime(2020),
-                  lastDate: lastDate ?? DateTime(2030, 12, 31),
-                  onDaySelected: onDaySelected,
+                Localizations(
+                  locale: locale ?? const Locale('en', 'US'),
+                  delegates: const [
+                    _AnyLocaleMaterialLocalizationsDelegate(),
+                    _AnyLocaleWidgetsLocalizationsDelegate(),
+                  ],
+                  child: YaruDayPicker(
+                    initialDate: initialDate,
+                    currentDate: today,
+                    firstDate: firstDate ?? DateTime(2020),
+                    lastDate: lastDate ?? DateTime(2030, 12, 31),
+                    onDaySelected: onDaySelected,
+                  ),
                 ),
                 TextButton(onPressed: () {}, child: const Text('after')),
               ],
@@ -420,9 +429,9 @@ void main() {
         );
       }
       expect(
-        tester.getSemantics(find.bySemanticsLabel('Oct 2026')),
+        tester.getSemantics(find.bySemanticsLabel('October 2026')),
         isSemantics(
-          label: 'Oct 2026',
+          label: 'October 2026',
           hint: 'Select year',
           isButton: true,
           hasExpandedState: true,
@@ -431,10 +440,10 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text('Oct 2026'));
+      await tester.tap(find.text('October 2026'));
       await tester.pumpAndSettle();
       expect(
-        tester.getSemantics(find.bySemanticsLabel('Oct 2026')),
+        tester.getSemantics(find.bySemanticsLabel('October 2026')),
         isSemantics(isExpanded: true, hasTapAction: true),
       );
       for (final label in [
@@ -481,7 +490,7 @@ void main() {
     testWidgets('marks the current month and year', (tester) async {
       final handle = tester.ensureSemantics();
       await pumpPicker(tester, initialDate: DateTime(2026, 10, 20));
-      await tester.tap(find.text('Oct 2026'));
+      await tester.tap(find.text('October 2026'));
       await tester.pumpAndSettle();
 
       expect(
@@ -504,14 +513,14 @@ void main() {
 
       await tester.tap(find.byTooltip('Previous month'));
       await tester.pumpAndSettle();
-      expect(find.text('Sep 2026'), findsOneWidget);
+      expect(find.text('September 2026'), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp('Today')), findsNothing);
 
-      await tester.tap(find.text('Sep 2026'));
+      await tester.tap(find.text('September 2026'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('2025'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Sep 2025'));
+      await tester.tap(find.text('September 2025'));
       await tester.pumpAndSettle();
       expect(find.bySemanticsLabel(RegExp('Current')), findsOneWidget);
       expect(find.bySemanticsLabel('October, Current'), findsNothing);
@@ -587,14 +596,14 @@ void main() {
       await press(LogicalKeyboardKey.home, DateTime(2026, 10, 11));
       await press(LogicalKeyboardKey.end, DateTime(2026, 10, 17));
       await press(LogicalKeyboardKey.pageDown, DateTime(2026, 11, 17));
-      expect(find.text('Nov 2026'), findsOneWidget);
+      expect(find.text('November 2026'), findsOneWidget);
       await press(LogicalKeyboardKey.pageUp, DateTime(2026, 10, 17));
       await press(
         LogicalKeyboardKey.pageDown,
         DateTime(2027, 10, 17),
         shift: true,
       );
-      expect(find.text('Oct 2027'), findsOneWidget);
+      expect(find.text('October 2027'), findsOneWidget);
       await press(
         LogicalKeyboardKey.pageUp,
         DateTime(2026, 10, 17),
@@ -607,7 +616,7 @@ void main() {
         await tester.pumpAndSettle();
       }
       expect(primaryFocusLabel(), dayFocusLabel(DateTime(2026, 9, 26)));
-      expect(find.text('Sep 2026'), findsOneWidget);
+      expect(find.text('September 2026'), findsOneWidget);
       expect(selections, isEmpty);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -658,7 +667,7 @@ void main() {
       expect(primaryFocusLabel(), dayFocusLabel(DateTime(2026, 9, 29)));
       await tester.sendKeyEvent(LogicalKeyboardKey.space);
       await tester.pumpAndSettle();
-      expect(find.text('Sep 2026'), findsOneWidget);
+      expect(find.text('September 2026'), findsOneWidget);
       expect(primaryFocusLabel(), dayFocusLabel(DateTime(2026, 9, 29)));
     });
 
@@ -666,24 +675,24 @@ void main() {
       tester,
     ) async {
       await pumpPicker(tester, initialDate: DateTime(2026, 10, 20));
-      await tester.tap(find.text('Oct 2026'));
+      await tester.tap(find.text('October 2026'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('November'));
       await tester.pumpAndSettle();
-      expect(find.text('Nov 2026'), findsOneWidget);
+      expect(find.text('November 2026'), findsOneWidget);
       expect(primaryFocusLabel(), dayFocusLabel(DateTime(2026, 11, 20)));
 
-      await tester.tap(find.text('Nov 2026'));
+      await tester.tap(find.text('November 2026'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('2027'));
       await tester.pumpAndSettle();
-      expect(find.text('Nov 2027'), findsOneWidget);
+      expect(find.text('November 2027'), findsOneWidget);
       expect(primaryFocusLabel(), dayFocusLabel(DateTime(2027, 11, 20)));
     });
 
     testWidgets('escape leaves the month and year selection', (tester) async {
       await pumpPicker(tester, initialDate: DateTime(2026, 10, 20));
-      Focus.of(tester.element(find.text('Oct 2026'))).requestFocus();
+      Focus.of(tester.element(find.text('October 2026'))).requestFocus();
       await tester.pump();
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
@@ -693,7 +702,50 @@ void main() {
       expect(find.byType(YaruMonthGrid), findsOneWidget);
       expect(primaryFocusLabel(), dayFocusLabel(DateTime(2026, 10, 20)));
     });
+
+    testWidgets('uses the widget locale for month names', (tester) async {
+      await initializeDateFormatting('fr');
+      await pumpPicker(
+        tester,
+        initialDate: DateTime(2026, 10, 20),
+        locale: const Locale('fr'),
+      );
+      await tester.tap(find.byType(OutlinedButton));
+      await tester.pumpAndSettle();
+      expect(find.text('octobre'), findsOneWidget);
+      expect(find.text('October'), findsNothing);
+    });
   });
+}
+
+class _AnyLocaleMaterialLocalizationsDelegate
+    extends LocalizationsDelegate<MaterialLocalizations> {
+  const _AnyLocaleMaterialLocalizationsDelegate();
+
+  @override
+  bool isSupported(Locale locale) => true;
+
+  @override
+  Future<MaterialLocalizations> load(Locale locale) =>
+      DefaultMaterialLocalizations.load(locale);
+
+  @override
+  bool shouldReload(_AnyLocaleMaterialLocalizationsDelegate old) => false;
+}
+
+class _AnyLocaleWidgetsLocalizationsDelegate
+    extends LocalizationsDelegate<WidgetsLocalizations> {
+  const _AnyLocaleWidgetsLocalizationsDelegate();
+
+  @override
+  bool isSupported(Locale locale) => true;
+
+  @override
+  Future<WidgetsLocalizations> load(Locale locale) =>
+      DefaultWidgetsLocalizations.load(locale);
+
+  @override
+  bool shouldReload(_AnyLocaleWidgetsLocalizationsDelegate old) => false;
 }
 
 final goldenVariant = ValueVariant({

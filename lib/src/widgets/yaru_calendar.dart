@@ -408,7 +408,7 @@ class _YaruDayPickerState extends State<YaruDayPicker> {
     final localizations = MaterialLocalizations.of(context);
     final previousMonth = DateUtils.addMonthsToMonthDate(_displayedMonth, -1);
     final nextMonth = DateUtils.addMonthsToMonthDate(_displayedMonth, 1);
-    final monthYear = DateFormat.yMMM().format(_displayedMonth);
+    final monthYear = localizations.formatMonthYear(_displayedMonth);
 
     return Row(
       children: [
@@ -707,7 +707,7 @@ class _YaruDayButtonState extends State<_YaruDayButton> {
               child: Center(
                 child: ExcludeSemantics(
                   child: Text(
-                    widget.day.day.toString(),
+                    localizations.formatDecimal(widget.day.day),
                     style: TextStyle(color: color),
                   ),
                 ),
@@ -756,7 +756,10 @@ class _YaruMonthPickerState extends State<_YaruMonthPicker> {
 
   @override
   Widget build(BuildContext context) {
-    final format = DateFormat.MMMM();
+    final localeName = Localizations.localeOf(context).toString();
+    final format = DateFormat.LLLL(
+      DateFormat.localeExists(localeName) ? localeName : null,
+    );
     final year = widget.displayedMonth.year;
 
     return _YaruMonthYearPicker(
@@ -822,6 +825,7 @@ class _YaruYearPickerState extends State<_YaruYearPicker> {
 
   @override
   Widget build(BuildContext context) {
+    final localizations = MaterialLocalizations.of(context);
     final firstYear = widget.firstMonth.year;
 
     return _YaruMonthYearPicker(
@@ -832,7 +836,7 @@ class _YaruYearPickerState extends State<_YaruYearPicker> {
       itemBuilder: (context, index) {
         final year = firstYear + index;
         final current = widget.currentDate.year == year;
-        final name = year.toString();
+        final name = localizations.formatYear(DateTime(year));
         return _YaruMonthYearPickerItem(
           today: current,
           selected: widget.displayedMonth.year == year,
