@@ -72,7 +72,7 @@ class YaruDropdown<T> extends StatefulWidget {
     List<YaruDropdownEntry<T>>? entries,
     this.onSelected,
     this.iconBuilder,
-    this.decoration = const InputDecoration(filled: false),
+    this.decoration = const InputDecoration(),
     this.style,
     this.menuStyle,
     this.menuPosition = PopupMenuPosition.under,

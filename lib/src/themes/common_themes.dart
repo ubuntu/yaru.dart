@@ -45,9 +45,7 @@ InputDecorationTheme _createInputDecorationTheme(ColorScheme colorScheme) {
   const width = 1.0;
   const focusWidth = kYaruFocusBorderWidth;
   const strokeAlign = 0.0;
-  final fill = colorScheme.surface.scale(
-    lightness: colorScheme.isLight ? -0.05 : -0.1,
-  );
+  final disabledFill = colorScheme.onSurface.withValues(alpha: 0.04);
   final border = colorScheme.isHighContrast
       ? colorScheme.outlineVariant
       : colorScheme.outline;
@@ -59,8 +57,12 @@ InputDecorationTheme _createInputDecorationTheme(ColorScheme colorScheme) {
   );
 
   return InputDecorationTheme(
-    filled: false,
-    fillColor: fill,
+    filled: true,
+    fillColor: WidgetStateColor.fromMap({
+      WidgetState.disabled: disabledFill,
+      WidgetState.any: Colors.transparent,
+    }),
+    hoverColor: Colors.transparent,
     border: OutlineInputBorder(
       borderSide: BorderSide(width: width, color: border),
       borderRadius: radius,
