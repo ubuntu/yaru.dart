@@ -274,9 +274,7 @@ abstract class YaruTogglableState<S extends YaruTogglable> extends State<S>
     final uncheckedColor = colorScheme.surface;
     final uncheckedBorderColor = colorScheme.isHighContrast
         ? colorScheme.outlineVariant
-        : theme.brightness == Brightness.light
-        ? const Color(0xFF909090)
-        : const Color(0xFF757575);
+        : colorScheme.outline;
     final checkedColor = colorScheme.primary;
     const checkedBorderColor = Colors.transparent;
     final checkmarkColor = colorScheme.onPrimary;
