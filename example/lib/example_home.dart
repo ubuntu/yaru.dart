@@ -73,7 +73,7 @@ class _ExampleHome extends StatelessWidget {
       theme: lightTheme,
       themeMode: themeMode,
       darkTheme: darkTheme,
-      highContrastTheme: highContrastDarkTheme,
+      highContrastTheme: highContrastTheme,
       highContrastDarkTheme: highContrastDarkTheme,
       home: const Example(),
       scrollBehavior: const MaterialScrollBehavior().copyWith(
