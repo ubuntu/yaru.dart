@@ -100,6 +100,7 @@ class _YaruSearchFieldState extends State<YaruSearchField> {
   late TextEditingController _controller;
   late FocusNode _focusNode;
   late bool _isInputEmpty;
+  final _statesController = WidgetStatesController();
 
   @override
   void initState() {
@@ -138,6 +139,7 @@ class _YaruSearchFieldState extends State<YaruSearchField> {
 
   @override
   void dispose() {
+    _statesController.dispose();
     _controller.removeListener(_handleControllerChanged);
     if (widget.controller == null) _controller.dispose();
     if (widget.focusNode == null) _focusNode.dispose();
@@ -175,19 +177,17 @@ class _YaruSearchFieldState extends State<YaruSearchField> {
         (hasHintText ? widget.hintText! : localizations.searchFieldLabel);
     final clearSemanticLabel =
         widget.clearIconSemanticLabel ?? localizations.clearButtonTooltip;
-    final hintStyle = (theme.textTheme.bodyLarge ?? const TextStyle())
-        .merge(theme.textTheme.bodyMedium)
-        .copyWith(
-          color: theme.useMaterial3
-              ? theme.colorScheme.onSurfaceVariant
-              : theme.hintColor,
-        )
-        .merge(
-          WidgetStateProperty.resolveAs(
-            theme.inputDecorationTheme.hintStyle,
-            const <WidgetState>{},
-          ),
-        );
+    final decorationTheme = InputDecorationTheme.of(context);
+    final hintBaseStyle =
+        (theme.useMaterial3
+                ? theme.textTheme.bodyLarge
+                : theme.textTheme.titleMedium)
+            ?.merge(theme.textTheme.bodyMedium)
+            .copyWith(
+              color: theme.useMaterial3
+                  ? theme.colorScheme.onSurfaceVariant
+                  : theme.hintColor,
+            );
 
     return KeyboardListener(
       focusNode: _focusNode,
@@ -209,6 +209,7 @@ class _YaruSearchFieldState extends State<YaruSearchField> {
             onSubmitted: widget.onSubmitted,
             onChanged: widget.onChanged,
             controller: _controller,
+            statesController: _statesController,
             decoration: InputDecoration(
               filled: widget.style != YaruSearchFieldStyle.outlined,
               border: border,
@@ -218,11 +219,28 @@ class _YaruSearchFieldState extends State<YaruSearchField> {
               contentPadding: widget.contentPadding,
               hint: hasHintText
                   ? ExcludeSemantics(
-                      child: Text(
-                        widget.hintText!,
-                        style: hintStyle,
-                        overflow: TextOverflow.ellipsis,
-                        maxLines: 1,
+                      child: ValueListenableBuilder<Set<WidgetState>>(
+                        valueListenable: _statesController,
+                        builder: (context, states, child) {
+                          final style = hintBaseStyle?.merge(
+                            WidgetStateProperty.resolveAs(
+                              decorationTheme.hintStyle,
+                              states,
+                            ),
+                          );
+                          final maxLines = decorationTheme.hintMaxLines;
+                          return Text(
+                            widget.hintText!,
+                            style: style,
+                            textAlign: TextAlign.start,
+                            overflow:
+                                style?.overflow ??
+                                (maxLines == null
+                                    ? null
+                                    : TextOverflow.ellipsis),
+                            maxLines: maxLines,
+                          );
+                        },
                       ),
                     )
                   : null,
@@ -521,16 +539,12 @@ Widget _withFallbackIconSemantics({
   if (explicitLabel != null) {
     return Semantics(label: explicitLabel, excludeSemantics: true, child: icon);
   }
-  if (icon is Icon &&
-      icon.semanticLabel != null &&
-      icon.semanticLabel!.isNotEmpty) {
+  // Only Icon exposes its label directly. For other widget subtrees,
+  // preserve any existing semantics unless the caller supplies a label.
+  if (icon is! Icon || icon.semanticLabel?.isNotEmpty == true) {
     return icon;
   }
-  return Semantics(
-    label: fallbackLabel,
-    excludeSemantics: icon is Icon,
-    child: icon,
-  );
+  return Semantics(label: fallbackLabel, excludeSemantics: true, child: icon);
 }
 
 enum YaruSearchFieldStyle { outlined, filled, filledOutlined }

@@ -458,4 +458,57 @@ void main() {
       }
     },
   );
+
+  testWidgets('themed search hint tracks focused state', (tester) async {
+    final normal = Colors.blue;
+    final focused = Colors.red;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: InputDecorationTheme(
+            data: InputDecorationThemeData(
+              hintStyle: WidgetStateTextStyle.resolveWith(
+                (states) => TextStyle(
+                  color: states.contains(WidgetState.focused)
+                      ? focused
+                      : normal,
+                ),
+              ),
+            ),
+            child: const YaruSearchField(hintText: 'A hint', autofocus: false),
+          ),
+        ),
+      ),
+    );
+    Color? hintColor() => tester.widget<Text>(find.text('A hint')).style?.color;
+    expect(hintColor(), normal);
+    await tester.tap(find.byType(TextField));
+    await tester.pumpAndSettle();
+    expect(hintColor(), focused);
+  });
+
+  testWidgets('decorated custom search icon keeps its existing name', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: YaruSearchButton(
+            onPressed: () {},
+            icon: const Padding(
+              padding: EdgeInsets.all(2),
+              child: Icon(Icons.search, semanticLabel: 'Find package'),
+            ),
+          ),
+        ),
+      ),
+    );
+    final label = tester
+        .getSemantics(find.byType(IconButton))
+        .getSemanticsData()
+        .label;
+    handle.dispose();
+    expect(label, 'Find package');
+  });
 }
