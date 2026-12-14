@@ -28,7 +28,10 @@ class YaruBackButton extends StatelessWidget {
   /// Defaults to `const Icon(YaruIcons.go_previous)`
   final Widget? icon;
 
-  /// Optional semantic label to add to the back button icon.
+  /// Optional accessible name of the button.
+  ///
+  /// Defaults to [MaterialLocalizations.backButtonTooltip]. It replaces any
+  /// semantics of [icon].
   final String? semanticLabel;
 
   @override
@@ -36,9 +39,16 @@ class YaruBackButton extends StatelessWidget {
     final theme = YaruBackButtonTheme.of(context);
     final round = (style ?? theme?.style) == YaruBackButtonStyle.rounded;
     final shape = round ? const CircleBorder() : const BeveledRectangleBorder();
+    final tooltip = MaterialLocalizations.of(context).backButtonTooltip;
     return YaruIconButton(
-      icon: icon ?? Icon(YaruIcons.go_previous, semanticLabel: semanticLabel),
-      tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+      // The Linux embedder does not expose tooltips as names, so the label is
+      // set explicitly. See https://github.com/flutter/flutter/issues/196369
+      icon: Semantics(
+        label: semanticLabel ?? tooltip,
+        excludeSemantics: true,
+        child: icon ?? const Icon(YaruIcons.go_previous),
+      ),
+      tooltip: tooltip,
       style: ButtonStyle(shape: ButtonStyleButton.allOrNull(shape)),
       onPressed: () {
         if (onPressed != null) {
