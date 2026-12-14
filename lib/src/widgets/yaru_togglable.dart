@@ -231,9 +231,13 @@ abstract class YaruTogglableState<S extends YaruTogglable> extends State<S>
 
   void handleTap([Intent? _]);
 
-  Widget _buildSemantics({required Widget child}) {
+  Widget _buildSemantics({
+    required Widget child,
+    required bool useToggledSemantics,
+  }) {
     return Semantics(
-      checked: widget.checked ?? false,
+      checked: useToggledSemantics ? null : widget.checked ?? false,
+      toggled: useToggledSemantics ? widget.checked : null,
       enabled: widget.interactive,
       child: child,
     );
@@ -323,8 +327,10 @@ abstract class YaruTogglableState<S extends YaruTogglable> extends State<S>
   Widget buildToggleable(
     YaruTogglablePainter painter, {
     MouseCursor? mouseCursor,
+    bool useToggledSemantics = false,
   }) {
     return _buildSemantics(
+      useToggledSemantics: useToggledSemantics,
       child: _buildEventDetectors(
         mouseCursor: mouseCursor,
         child: Padding(

@@ -1,3 +1,5 @@
+import 'dart:ui' show CheckedState, Tristate;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +10,30 @@ import '../yaru_golden_tester.dart';
 import 'yaru_switch_test.dart' show switchGoldenThemeVariants;
 
 void main() {
+  testWidgets('semantics expose the switch button as toggled', (tester) async {
+    final semanticsHandle = tester.ensureSemantics();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: YaruSwitchButton(
+            title: const Text('Wi-Fi'),
+            value: true,
+            onChanged: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    final semantics = tester
+        .getSemantics(find.byType(YaruSwitchButton))
+        .getSemanticsData();
+
+    expect(semantics.flagsCollection.isChecked, CheckedState.none);
+    expect(semantics.flagsCollection.isToggled, Tristate.isTrue);
+    semanticsHandle.dispose();
+  });
+
   testWidgets('contains switch and labels', (tester) async {
     Widget builder({required Widget title, required Widget? subtitle}) {
       return MaterialApp(

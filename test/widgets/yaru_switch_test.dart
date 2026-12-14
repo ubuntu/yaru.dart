@@ -1,3 +1,5 @@
+import 'dart:ui' show CheckedState, Tristate;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +9,41 @@ import 'package:yaru/yaru.dart';
 import '../yaru_golden_tester.dart';
 
 void main() {
+  testWidgets('switch and radio expose distinct semantics states', (
+    tester,
+  ) async {
+    final semanticsHandle = tester.ensureSemantics();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              YaruSwitch(value: false, onChanged: (_) {}),
+              YaruSwitch(value: true, onChanged: (_) {}),
+              YaruRadio<int>(value: 1, groupValue: 1, onChanged: (_) {}),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final switches = find.byType(YaruSwitch);
+    final offSemantics = tester.getSemantics(switches.at(0)).getSemanticsData();
+    final onSemantics = tester.getSemantics(switches.at(1)).getSemanticsData();
+    final radioSemantics = tester
+        .getSemantics(find.byType(YaruRadio<int>))
+        .getSemanticsData();
+
+    expect(offSemantics.flagsCollection.isChecked, CheckedState.none);
+    expect(onSemantics.flagsCollection.isChecked, CheckedState.none);
+    expect(offSemantics.flagsCollection.isToggled, Tristate.isFalse);
+    expect(onSemantics.flagsCollection.isToggled, Tristate.isTrue);
+    expect(radioSemantics.flagsCollection.isChecked, CheckedState.isTrue);
+    expect(radioSemantics.flagsCollection.isToggled, Tristate.none);
+    semanticsHandle.dispose();
+  });
+
   testWidgets('the switch react to taps', (tester) async {
     bool? changedValue;
     Widget builder({required bool initialValue}) {
