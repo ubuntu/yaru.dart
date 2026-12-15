@@ -74,13 +74,17 @@ class YaruSearchField extends StatefulWidget {
   /// Optional controller for the internal [TextField]
   final TextEditingController? controller;
 
-  /// Optional [FocusNode] for the internal [KeyboardListener]
+  /// Optional [FocusNode] for the internal keyboard event listener.
+  ///
+  /// The node is skipped during keyboard focus traversal.
   final FocusNode? focusNode;
 
   /// Optional icon shown inside the clear button.
   final Widget? clearIcon;
 
-  /// Optional semantic label to add to the clear button icon.
+  /// Accessible name of the clear button, including when [clearIcon] is set.
+  ///
+  /// Defaults to the localized clear-text label.
   final String? clearIconSemanticLabel;
 
   @override
@@ -90,12 +94,14 @@ class YaruSearchField extends StatefulWidget {
 class _YaruSearchFieldState extends State<YaruSearchField> {
   late TextEditingController _controller;
   late FocusNode _focusNode;
+  late bool _originalSkipTraversal;
 
   @override
   void initState() {
     super.initState();
     _controller = widget.controller ?? TextEditingController(text: widget.text);
     _focusNode = widget.focusNode ?? FocusNode();
+    _originalSkipTraversal = _focusNode.skipTraversal;
 
     var isInputEmpty = _controller.text.isEmpty;
     _controller.addListener(() {
@@ -117,15 +123,24 @@ class _YaruSearchFieldState extends State<YaruSearchField> {
           widget.controller ?? TextEditingController(text: widget.text);
     }
     if (widget.focusNode != oldWidget.focusNode) {
-      if (oldWidget.focusNode == null) _focusNode.dispose();
+      if (oldWidget.focusNode == null) {
+        _focusNode.dispose();
+      } else {
+        _focusNode.skipTraversal = _originalSkipTraversal;
+      }
       _focusNode = widget.focusNode ?? FocusNode();
+      _originalSkipTraversal = _focusNode.skipTraversal;
     }
   }
 
   @override
   void dispose() {
     if (widget.controller == null) _controller.dispose();
-    if (widget.focusNode == null) _focusNode.dispose();
+    if (widget.focusNode == null) {
+      _focusNode.dispose();
+    } else {
+      _focusNode.skipTraversal = _originalSkipTraversal;
+    }
     super.dispose();
   }
 
@@ -133,6 +148,14 @@ class _YaruSearchFieldState extends State<YaruSearchField> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final light = theme.brightness == Brightness.light;
+    final localizations = MaterialLocalizations.of(context);
+    final hintText = widget.hintText;
+    // Flutter already uses the visible hint as the field's accessible name.
+    final label = hintText == null || hintText.trim().isEmpty
+        ? localizations.searchFieldLabel
+        : _controller.text.isEmpty
+        ? null
+        : hintText;
 
     final border = OutlineInputBorder(
       borderSide: widget.style == YaruSearchFieldStyle.filled
@@ -153,57 +176,68 @@ class _YaruSearchFieldState extends State<YaruSearchField> {
       bottomRight: widget.radius,
     );
 
-    return KeyboardListener(
+    return Focus(
       focusNode: _focusNode,
-      onKeyEvent: (value) {
-        if (value.logicalKey == LogicalKeyboardKey.escape) {
+      skipTraversal: true,
+      includeSemantics: false,
+      onKeyEvent: (node, event) {
+        if (event.logicalKey == LogicalKeyboardKey.escape) {
           _clear();
         }
+        return KeyEventResult.ignored;
       },
       child: SizedBox(
         height: widget.height,
-        child: TextField(
-          autofocus: widget.autofocus,
-          style: theme.textTheme.bodyMedium,
-          strutStyle: const StrutStyle(leading: 0.2),
-          textAlignVertical: TextAlignVertical.center,
-          cursorWidth: 1,
-          onSubmitted: widget.onSubmitted,
-          onChanged: widget.onChanged,
-          controller: _controller,
-          decoration: InputDecoration(
-            filled: widget.style != YaruSearchFieldStyle.outlined,
-            border: border,
-            enabledBorder: border,
-            errorBorder: border,
-            focusedBorder: border,
-            contentPadding: widget.contentPadding,
-            hintText: widget.hintText,
-            fillColor: widget.fillColor ?? theme.dividerColor,
-            hoverColor: (widget.fillColor ?? theme.dividerColor).scale(
-              lightness: 0.1,
-            ),
-            suffixIconConstraints: const BoxConstraints(
-              maxWidth: kYaruTitleBarItemHeight,
-            ),
-            suffixIcon:
-                widget.onClear == null || _controller.text.isEmpty == true
-                ? null
-                : IconButton(
-                    style: IconButton.styleFrom(
-                      shape: RoundedRectangleBorder(borderRadius: suffixRadius),
+        child: Semantics(
+          label: label,
+          child: TextField(
+            autofocus: widget.autofocus,
+            style: theme.textTheme.bodyMedium,
+            strutStyle: const StrutStyle(leading: 0.2),
+            textAlignVertical: TextAlignVertical.center,
+            cursorWidth: 1,
+            onSubmitted: widget.onSubmitted,
+            onChanged: widget.onChanged,
+            controller: _controller,
+            decoration: InputDecoration(
+              filled: widget.style != YaruSearchFieldStyle.outlined,
+              border: border,
+              enabledBorder: border,
+              errorBorder: border,
+              focusedBorder: border,
+              contentPadding: widget.contentPadding,
+              hintText: hintText,
+              fillColor: widget.fillColor ?? theme.dividerColor,
+              hoverColor: (widget.fillColor ?? theme.dividerColor).scale(
+                lightness: 0.1,
+              ),
+              suffixIconConstraints: const BoxConstraints(
+                maxWidth: kYaruTitleBarItemHeight,
+              ),
+              suffixIcon:
+                  widget.onClear == null || _controller.text.isEmpty == true
+                  ? null
+                  : IconButton(
+                      style: IconButton.styleFrom(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: suffixRadius,
+                        ),
+                      ),
+                      onPressed: _clear,
+                      icon: Semantics(
+                        label:
+                            widget.clearIconSemanticLabel ??
+                            localizations.clearButtonTooltip,
+                        excludeSemantics: true,
+                        child: ClipRRect(
+                          borderRadius: suffixRadius,
+                          child:
+                              widget.clearIcon ??
+                              const Icon(YaruIcons.edit_clear),
+                        ),
+                      ),
                     ),
-                    onPressed: _clear,
-                    icon: ClipRRect(
-                      borderRadius: suffixRadius,
-                      child:
-                          widget.clearIcon ??
-                          Icon(
-                            YaruIcons.edit_clear,
-                            semanticLabel: widget.clearIconSemanticLabel,
-                          ),
-                    ),
-                  ),
+            ),
           ),
         ),
       ),
@@ -247,6 +281,7 @@ class YaruSearchTitleField extends StatefulWidget {
   final bool autoFocus;
   final String? text;
   final String? hintText;
+
   final void Function(String? value)? onSubmitted;
   final void Function(String)? onChanged;
   final void Function()? onClear;
@@ -258,7 +293,9 @@ class YaruSearchTitleField extends StatefulWidget {
   /// Optional controller for the internal [TextField]
   final TextEditingController? controller;
 
-  /// Optional [FocusNode] for the internal [KeyboardListener]
+  /// Optional [FocusNode] for the internal keyboard event listener.
+  ///
+  /// The node is skipped during keyboard focus traversal.
   final FocusNode? focusNode;
 
   final Widget? searchIcon;
@@ -369,13 +406,23 @@ class YaruSearchButton extends StatelessWidget {
   final Color? borderColor;
   final Widget? icon;
   final Widget? selectedIcon;
+
+  /// Accessible name of the button when search is inactive.
+  ///
+  /// Defaults to the localized search label and replaces [icon] semantics.
   final String? semanticLabel;
+
+  /// Accessible name of the button when search is active.
+  ///
+  /// Defaults to [semanticLabel], then the localized search label, and
+  /// replaces [selectedIcon] semantics.
   final String? selectedSemanticLabel;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final light = theme.brightness == Brightness.light;
+    final searchLabel = MaterialLocalizations.of(context).searchFieldLabel;
 
     return Center(
       widthFactor: 1,
@@ -399,25 +446,31 @@ class YaruSearchButton extends StatelessWidget {
             ),
           ),
           isSelected: searchActive,
-          selectedIcon:
-              selectedIcon ??
-              Icon(
-                YaruIcons.search,
-                // Note: Center is needed for when the button is leading
-                // This increases the iconsize, thus this adjustment is needed
-                //
-                size: kYaruIconSize - 4,
-                color: theme.colorScheme.onSurface,
-                semanticLabel: selectedSemanticLabel,
-              ),
-          icon:
-              icon ??
-              Icon(
-                YaruIcons.search,
-                size: kYaruIconSize - 4,
-                color: theme.colorScheme.onSurface,
-                semanticLabel: semanticLabel,
-              ),
+          selectedIcon: Semantics(
+            label: selectedSemanticLabel ?? semanticLabel ?? searchLabel,
+            excludeSemantics: true,
+            child:
+                selectedIcon ??
+                Icon(
+                  YaruIcons.search,
+                  // Note: Center is needed for when the button is leading
+                  // This increases the iconsize, thus this adjustment is needed
+                  //
+                  size: kYaruIconSize - 4,
+                  color: theme.colorScheme.onSurface,
+                ),
+          ),
+          icon: Semantics(
+            label: semanticLabel ?? searchLabel,
+            excludeSemantics: true,
+            child:
+                icon ??
+                Icon(
+                  YaruIcons.search,
+                  size: kYaruIconSize - 4,
+                  color: theme.colorScheme.onSurface,
+                ),
+          ),
           onPressed: onPressed,
         ),
       ),
