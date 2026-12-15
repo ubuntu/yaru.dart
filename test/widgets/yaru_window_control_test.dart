@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:yaru/yaru.dart';
@@ -26,6 +27,101 @@ void main() {
     await tester.pumpWidget(builder());
     await tester.tap(checkboxFinder);
     expect(clicked, isTrue);
+  });
+
+  testWidgets('close exposes a default accessible name', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpScaffold(
+      YaruWindowControl(type: YaruWindowControlType.close, onTap: () {}),
+    );
+
+    expect(
+      tester.getSemantics(find.byType(YaruWindowControl)),
+      matchesSemantics(
+        label: 'Close',
+        isButton: true,
+        isEnabled: true,
+        hasEnabledState: true,
+        hasTapAction: true,
+      ),
+    );
+    handle.dispose();
+  });
+
+  testWidgets('builds without material localizations', (tester) async {
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Theme(
+          data: ThemeData(),
+          child: YaruWindowControl(
+            type: YaruWindowControlType.close,
+            onTap: () {},
+          ),
+        ),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('uses the custom semantic label', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpScaffold(
+      YaruWindowControl(
+        type: YaruWindowControlType.close,
+        semanticLabel: 'Dismiss',
+        onTap: () {},
+      ),
+    );
+
+    expect(find.bySemanticsLabel('Dismiss'), findsOneWidget);
+    expect(find.bySemanticsLabel('Close'), findsNothing);
+    handle.dispose();
+  });
+
+  testWidgets('is not part of the focus order by default', (tester) async {
+    var taps = 0;
+    await tester.pumpScaffold(
+      YaruWindowControl(
+        type: YaruWindowControlType.minimize,
+        onTap: () => taps++,
+      ),
+    );
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(taps, 0);
+  });
+
+  testWidgets('focusable can be reached with Tab and activated with Enter and '
+      'Space', (tester) async {
+    var taps = 0;
+    await tester.pumpScaffold(
+      YaruWindowControl(
+        type: YaruWindowControlType.minimize,
+        focusable: true,
+        onTap: () => taps++,
+      ),
+    );
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    expect(taps, 2);
+  });
+
+  testWidgets('is skipped by Tab when disabled', (tester) async {
+    await tester.pumpScaffold(
+      const YaruWindowControl(
+        type: YaruWindowControlType.close,
+        focusable: true,
+        onTap: null,
+      ),
+    );
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    expect(FocusManager.instance.primaryFocus, isA<FocusScopeNode>());
   });
 
   testWidgets(

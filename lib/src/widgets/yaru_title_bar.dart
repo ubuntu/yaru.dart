@@ -50,6 +50,7 @@ class YaruTitleBar extends StatelessWidget implements PreferredSizeWidget {
     this.buttonPadding,
     this.buttonSpacing,
     this.closeSemanticLabel,
+    this.closeFocusable = false,
     this.maximizeSemanticLabel,
     this.minimizeSemanticLabel,
     this.restoreSemanticLabel,
@@ -128,6 +129,13 @@ class YaruTitleBar extends StatelessWidget implements PreferredSizeWidget {
 
   /// Semantic label used for the close button.
   final String? closeSemanticLabel;
+
+  /// Whether the close button can be reached with the keyboard focus.
+  ///
+  /// The window controls are not part of the focus order by default, like
+  /// native window controls. Enable it when the window can only be closed from
+  /// the title bar, as in a dialog.
+  final bool closeFocusable;
 
   /// Semantic label used for the maximize button.
   final String? maximizeSemanticLabel;
@@ -246,6 +254,7 @@ class YaruTitleBar extends StatelessWidget implements PreferredSizeWidget {
       type: YaruWindowControlType.close,
       onTap: onClose != null ? () => onClose!(context) : null,
       semanticLabel: closeSemanticLabel,
+      focusable: closeFocusable,
     );
     return TextFieldTapRegion(
       child: YaruTitleBarGestureDetector(
@@ -475,6 +484,7 @@ class YaruWindowTitleBar extends StatelessWidget
     this.buttonPadding,
     this.buttonSpacing,
     this.closeSemanticLabel,
+    this.closeFocusable = false,
     this.maximizeSemanticLabel,
     this.minimizeSemanticLabel,
     this.restoreSemanticLabel,
@@ -550,6 +560,13 @@ class YaruWindowTitleBar extends StatelessWidget
 
   /// Semantic label used for the close button.
   final String? closeSemanticLabel;
+
+  /// Whether the close button can be reached with the keyboard focus.
+  ///
+  /// The window controls are not part of the focus order by default, like
+  /// native window controls. Enable it when the window can only be closed from
+  /// the title bar, as in a dialog.
+  final bool closeFocusable;
 
   /// Semantic label used for the maximize button.
   final String? maximizeSemanticLabel;
@@ -639,6 +656,7 @@ class YaruWindowTitleBar extends StatelessWidget
           onShowMenu: onShowMenu,
           heroTag: heroTag,
           closeSemanticLabel: closeSemanticLabel,
+          closeFocusable: closeFocusable,
           maximizeSemanticLabel: maximizeSemanticLabel,
           minimizeSemanticLabel: minimizeSemanticLabel,
           restoreSemanticLabel: restoreSemanticLabel,
@@ -684,6 +702,7 @@ class YaruDialogTitleBar extends YaruWindowTitleBar {
     super.buttonPadding,
     super.buttonSpacing,
     super.closeSemanticLabel,
+    super.closeFocusable = true,
     super.maximizeSemanticLabel,
     super.minimizeSemanticLabel,
     super.restoreSemanticLabel,
