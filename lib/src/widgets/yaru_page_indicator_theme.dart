@@ -20,6 +20,7 @@ class YaruPageIndicatorThemeData
     this.mouseCursor,
     this.textBuilder,
     this.textStyle,
+    this.semanticLabelBuilder,
     this.layoutDelegate,
   });
 
@@ -45,6 +46,11 @@ class YaruPageIndicatorThemeData
   /// Defaults to [TextTheme.bodySmall].
   final TextStyle? textStyle;
 
+  /// Returns the accessible name of a page.
+  ///
+  /// Defaults to an English "Page 2 of 12".
+  final YaruPageIndicatorSemanticLabelBuilder? semanticLabelBuilder;
+
   /// Controls the items spacing, depending on the vertical constraints.
   final YaruPageIndicatorLayoutDelegate? layoutDelegate;
 
@@ -56,6 +62,7 @@ class YaruPageIndicatorThemeData
     WidgetStateProperty<MouseCursor?>? mouseCursor,
     YaruPageIndicatorTextBuilder? textBuilder,
     TextStyle? textStyle,
+    YaruPageIndicatorSemanticLabelBuilder? semanticLabelBuilder,
     YaruPageIndicatorLayoutDelegate? layoutDelegate,
   }) {
     return YaruPageIndicatorThemeData(
@@ -64,6 +71,7 @@ class YaruPageIndicatorThemeData
       mouseCursor: mouseCursor ?? this.mouseCursor,
       textBuilder: textBuilder ?? this.textBuilder,
       textStyle: textStyle ?? this.textStyle,
+      semanticLabelBuilder: semanticLabelBuilder ?? this.semanticLabelBuilder,
       layoutDelegate: layoutDelegate ?? this.layoutDelegate,
     );
   }
@@ -80,6 +88,9 @@ class YaruPageIndicatorThemeData
       mouseCursor: t < 0.5 ? mouseCursor : o?.mouseCursor,
       textBuilder: t < 0.5 ? textBuilder : o?.textBuilder,
       textStyle: TextStyle.lerp(textStyle, o?.textStyle, t),
+      semanticLabelBuilder: t < 0.5
+          ? semanticLabelBuilder
+          : o?.semanticLabelBuilder,
       layoutDelegate: t < 0.5 ? layoutDelegate : o?.layoutDelegate,
     );
   }
@@ -92,6 +103,7 @@ class YaruPageIndicatorThemeData
       mouseCursor,
       textBuilder,
       textStyle,
+      semanticLabelBuilder,
       layoutDelegate,
     );
   }
@@ -106,6 +118,7 @@ class YaruPageIndicatorThemeData
         other.mouseCursor == mouseCursor &&
         other.textBuilder == textBuilder &&
         other.textStyle == textStyle &&
+        other.semanticLabelBuilder == semanticLabelBuilder &&
         other.layoutDelegate == layoutDelegate;
   }
 }

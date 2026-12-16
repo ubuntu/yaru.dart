@@ -1,3 +1,6 @@
+import 'dart:ui' show SemanticsRole;
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'yaru_carousel.dart';
@@ -12,15 +15,48 @@ typedef YaruPageIndicatorItemBuilder<T> = T Function(
 
 typedef YaruPageIndicatorTextBuilder = Widget Function(int page, int length);
 
+/// Returns the accessible name of a page. [page] is 1-based, like the one
+/// passed to [YaruPageIndicatorTextBuilder].
+typedef YaruPageIndicatorSemanticLabelBuilder = String Function(
+  BuildContext context,
+  int page,
+  int length,
+);
+
+String _defaultSemanticLabel(BuildContext context, int page, int length) {
+  final localizations = MaterialLocalizations.of(context);
+  return 'Page ${localizations.formatDecimal(page)} '
+      'of ${localizations.formatDecimal(length)}';
+}
+
+enum _FocusMove { previous, next, first, last }
+
+class _FocusMoveIntent extends Intent {
+  const _FocusMoveIntent(this.move);
+
+  final _FocusMove move;
+}
+
 /// A responsive page indicator.
 ///
 /// If there's enough space, it will be rendered into a line of dots,
 /// if not, it will be rendered into a text-based indicator.
 ///
+/// When [onTap] is set, the dots are exposed to assistive technologies as a
+/// tab bar of tabs named by [semanticLabelBuilder], with the current page
+/// marked as selected. The dots form a single tab stop that lands on the
+/// current page.
+/// Left and Right arrows move focus between dots (mirrored in right-to-left
+/// layouts), Home and End move to the first and last dot, and Enter or Space
+/// calls [onTap] for the focused dot.
+///
+/// The semantics of the widgets returned by [itemBuilder] and [textBuilder]
+/// are replaced by the ones described above.
+///
 /// See also:
 ///
 ///  * [YaruCarousel], display a list of widgets in a carousel view.
-class YaruPageIndicator extends StatelessWidget {
+class YaruPageIndicator extends StatefulWidget {
   /// Create a [YaruPageIndicator].
   YaruPageIndicator({
     super.key,
@@ -30,6 +66,7 @@ class YaruPageIndicator extends StatelessWidget {
     this.mouseCursor,
     this.textBuilder,
     this.textStyle,
+    this.semanticLabelBuilder,
     double? dotSize,
     double? dotSpacing,
     this.animationDuration,
@@ -56,6 +93,7 @@ class YaruPageIndicator extends StatelessWidget {
     this.mouseCursor,
     this.textBuilder,
     this.textStyle,
+    this.semanticLabelBuilder,
     this.layoutDelegate,
     this.animationDuration,
     this.animationCurve,
@@ -100,6 +138,13 @@ class YaruPageIndicator extends StatelessWidget {
   /// Defaults to [TextTheme.bodySmall].
   final TextStyle? textStyle;
 
+  /// Returns the accessible name of a page, for both the dots and the text
+  /// based indicator. The page is 1-based, like the one given to [textBuilder].
+  ///
+  /// Defaults to an English "Page 2 of 12". Apps that are not in English must
+  /// provide a localized builder.
+  final YaruPageIndicatorSemanticLabelBuilder? semanticLabelBuilder;
+
   /// Controls the items spacing, depending on the vertical constraints.
   ///
   /// Defaults to [YaruPageIndicatorSteppedDelegate].
@@ -117,44 +162,125 @@ class YaruPageIndicator extends StatelessWidget {
   final Curve? animationCurve;
 
   @override
+  State<YaruPageIndicator> createState() => _YaruPageIndicatorState();
+}
+
+class _YaruPageIndicatorState extends State<YaruPageIndicator> {
+  late List<FocusNode> _nodes = List.generate(widget.length, _createNode);
+
+  // The only dot reachable with Tab: the current page, unless the focus is
+  // inside the indicator and has been moved with the arrow keys.
+  late int _tabStop = widget.page;
+  bool _hasFocus = false;
+
+  FocusNode _createNode(int index) =>
+      FocusNode(debugLabel: 'YaruPageIndicator item $index');
+
+  @override
+  void didUpdateWidget(YaruPageIndicator oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    final oldLength = _nodes.length;
+    if (widget.length < oldLength) {
+      final removed = _nodes.sublist(widget.length);
+      _nodes = _nodes.sublist(0, widget.length);
+      // The removed nodes are still attached until this frame is built.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        for (final node in removed) {
+          node.dispose();
+        }
+      });
+    } else if (widget.length > oldLength) {
+      _nodes = [
+        ..._nodes,
+        for (var i = oldLength; i < widget.length; i++) _createNode(i),
+      ];
+    }
+
+    if (!_hasFocus || _tabStop >= widget.length) {
+      _tabStop = widget.page;
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final node in _nodes) {
+      node.dispose();
+    }
+    super.dispose();
+  }
+
+  void _onGroupFocusChange(bool hasFocus) {
+    _hasFocus = hasFocus;
+    if (!hasFocus && _tabStop != widget.page) {
+      setState(() => _tabStop = widget.page);
+    }
+  }
+
+  void _onItemFocusChange(int index, bool hasFocus) {
+    if (hasFocus && _tabStop != index) {
+      setState(() => _tabStop = index);
+    }
+  }
+
+  void _move(_FocusMove move) {
+    final last = widget.length - 1;
+    final target = switch (move) {
+      _FocusMove.previous => _tabStop - 1,
+      _FocusMove.next => _tabStop + 1,
+      _FocusMove.first => 0,
+      _FocusMove.last => last,
+    };
+    _nodes[target.clamp(0, last)].requestFocus();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final indicatorTheme = YaruPageIndicatorTheme.of(context);
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
 
     final layoutDelegate =
-        this.layoutDelegate ??
+        widget.layoutDelegate ??
         indicatorTheme?.layoutDelegate ??
         YaruPageIndicatorSteppedDelegate();
     final itemSizeBuilder =
-        this.itemSizeBuilder ??
+        widget.itemSizeBuilder ??
         indicatorTheme?.itemSizeBuilder ??
         (_, __, ___) => const Size.square(12.0);
     final itemBuilder =
-        this.itemBuilder ??
+        widget.itemBuilder ??
         indicatorTheme?.itemBuilder ??
         (index, selectedIndex, _) => YaruPageIndicatorItem(
           selected: selectedIndex == index,
-          animationDuration: animationDuration,
-          animationCurve: animationCurve,
+          animationDuration: widget.animationDuration,
+          animationCurve: widget.animationCurve,
         );
-    final states = {if (onTap == null) WidgetState.disabled};
+    final interactive = widget.onTap != null;
+    final states = {if (!interactive) WidgetState.disabled};
     final mouseCursor =
-        WidgetStateProperty.resolveAs(this.mouseCursor, states) ??
+        WidgetStateProperty.resolveAs(widget.mouseCursor, states) ??
         indicatorTheme?.mouseCursor?.resolve(states) ??
         WidgetStateMouseCursor.clickable.resolve(states);
     final textStyle =
-        this.textStyle ??
+        widget.textStyle ??
         indicatorTheme?.textStyle ??
         theme.textTheme.bodySmall;
     final textBuilder =
-        this.textBuilder ??
+        widget.textBuilder ??
         indicatorTheme?.textBuilder ??
         (page, length) => Text(
           '$page/$length',
           style: textStyle,
           textAlign: TextAlign.center,
         );
+    final semanticLabelBuilder =
+        widget.semanticLabelBuilder ??
+        indicatorTheme?.semanticLabelBuilder ??
+        _defaultSemanticLabel;
 
+    final length = widget.length;
+    final page = widget.page;
     final itemSizes = <Size>[];
     var maxHeight = 0.0;
     var maxWidth = 0.0;
@@ -168,42 +294,111 @@ class YaruPageIndicator extends StatelessWidget {
           : maxHeight;
     }
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final itemSpacing = layoutDelegate.calculateItemsSpacing(
-          allItemsWidth: maxWidth * length,
-          length: length,
-          availableWidth: constraints.maxWidth,
-        );
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onFocusChange: _onGroupFocusChange,
+      child: Shortcuts(
+        shortcuts: {
+          const SingleActivator(LogicalKeyboardKey.arrowLeft): _FocusMoveIntent(
+            isRtl ? _FocusMove.next : _FocusMove.previous,
+          ),
+          const SingleActivator(LogicalKeyboardKey.arrowRight):
+              _FocusMoveIntent(isRtl ? _FocusMove.previous : _FocusMove.next),
+          const SingleActivator(LogicalKeyboardKey.home):
+              const _FocusMoveIntent(_FocusMove.first),
+          const SingleActivator(LogicalKeyboardKey.end): const _FocusMoveIntent(
+            _FocusMove.last,
+          ),
+        },
+        child: Actions(
+          actions: {
+            _FocusMoveIntent: CallbackAction<_FocusMoveIntent>(
+              onInvoke: (intent) {
+                _move(intent.move);
+                return null;
+              },
+            ),
+            ActivateIntent: CallbackAction<ActivateIntent>(
+              onInvoke: (_) {
+                widget.onTap?.call(_tabStop);
+                return null;
+              },
+            ),
+          },
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final itemSpacing = layoutDelegate.calculateItemsSpacing(
+                allItemsWidth: maxWidth * length,
+                length: length,
+                availableWidth: constraints.maxWidth,
+              );
 
-        if (null == itemSpacing) {
-          return textBuilder(page + 1, length);
-        }
+              if (null == itemSpacing) {
+                return Semantics(
+                  container: true,
+                  label: semanticLabelBuilder(context, page + 1, length),
+                  child: ExcludeSemantics(child: textBuilder(page + 1, length)),
+                );
+              }
 
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: List<Widget>.generate(length, (index) {
-            return Padding(
-              padding: EdgeInsetsDirectional.only(
-                start: index != 0 ? itemSpacing : 0,
-              ),
-              child: _buildSizedContainer(
-                width: itemSizes[index].width,
-                height: itemSizes[index].height,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: onTap == null ? null : () => onTap!(index),
-                  child: MouseRegion(
-                    cursor: mouseCursor,
-                    child: Center(child: itemBuilder(index, page, length)),
-                  ),
-                ),
-              ),
-            );
-          }),
-        );
-      },
+              final row = Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: List<Widget>.generate(length, (index) {
+                  return Padding(
+                    padding: EdgeInsetsDirectional.only(
+                      start: index != 0 ? itemSpacing : 0,
+                    ),
+                    child: _buildSizedContainer(
+                      width: itemSizes[index].width,
+                      height: itemSizes[index].height,
+                      child: Semantics(
+                        container: true,
+                        role: interactive ? SemanticsRole.tab : null,
+                        button: interactive,
+                        enabled: interactive ? true : null,
+                        selected: index == page,
+                        label: semanticLabelBuilder(context, index + 1, length),
+                        child: Focus(
+                          focusNode: _nodes[index],
+                          canRequestFocus: interactive,
+                          skipTraversal: index != _tabStop,
+                          onFocusChange: (focused) =>
+                              _onItemFocusChange(index, focused),
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: interactive
+                                ? () => widget.onTap!(index)
+                                : null,
+                            child: MouseRegion(
+                              cursor: mouseCursor,
+                              child: ExcludeSemantics(
+                                child: Center(
+                                  child: itemBuilder(index, page, length),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              );
+
+              return interactive
+                  ? Semantics(
+                      container: true,
+                      explicitChildNodes: true,
+                      role: SemanticsRole.tabBar,
+                      child: row,
+                    )
+                  : row;
+            },
+          ),
+        ),
+      ),
     );
   }
 
@@ -212,8 +407,8 @@ class YaruPageIndicator extends StatelessWidget {
     required double height,
     required Widget child,
   }) {
-    final animationDuration = this.animationDuration ?? Duration.zero;
-    final animationCurve = this.animationCurve ?? Curves.linear;
+    final animationDuration = widget.animationDuration ?? Duration.zero;
+    final animationCurve = widget.animationCurve ?? Curves.linear;
     return animationDuration != Duration.zero
         ? AnimatedContainer(
             duration: animationDuration,
