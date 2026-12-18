@@ -41,7 +41,8 @@ class YaruExpandable extends StatefulWidget {
   /// Optional padding around the expand button.
   final EdgeInsetsGeometry expandIconPadding;
 
-  /// Optional semantic label to add to the expand button.
+  /// Overrides the expand button's localized Expand or Collapse label and
+  /// any label supplied by [expandIcon].
   final String? expandIconSemanticLabel;
 
   /// Controls expand button position, see [YaruExpandableButtonPosition].
@@ -96,22 +97,30 @@ class _YaruExpandableState extends State<YaruExpandable> {
 
   @override
   Widget build(BuildContext context) {
+    final localizations = MaterialLocalizations.of(context);
+    final defaultLabel = _isExpanded
+        ? localizations.expandedIconTapHint
+        : localizations.collapsedIconTapHint;
+    final icon = widget.expandIcon ?? const Icon(YaruIcons.pan_end);
+    final hasIconLabel = icon is Icon && (icon.semanticLabel?.isNotEmpty ?? false);
     final iconButton = Padding(
       padding: widget.expandIconPadding,
       child: YaruIconButton(
         iconSize: 36,
         padding: EdgeInsets.zero,
         onPressed: _onTap,
-        icon: AnimatedRotation(
-          turns: _isExpanded ? .25 : 0,
-          duration: _kAnimationDuration,
-          curve: _kAnimationCurve,
-          child:
-              widget.expandIcon ??
-              Icon(
-                YaruIcons.pan_end,
-                semanticLabel: widget.expandIconSemanticLabel,
-              ),
+        icon: Semantics(
+          label:
+              widget.expandIconSemanticLabel ??
+              (hasIconLabel ? null : defaultLabel),
+          expanded: _isExpanded,
+          excludeSemantics: widget.expandIconSemanticLabel != null,
+          child: AnimatedRotation(
+            turns: _isExpanded ? .25 : 0,
+            duration: _kAnimationDuration,
+            curve: _kAnimationCurve,
+            child: icon,
+          ),
         ),
       ),
     );
@@ -136,6 +145,7 @@ class _YaruExpandableState extends State<YaruExpandable> {
       children: [
         GestureDetector(
           behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
           onTap: _onTap,
           child: Row(
             mainAxisAlignment: expandButtonPosition,
