@@ -1,3 +1,5 @@
+import 'dart:ui' show CheckedState;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +9,38 @@ import 'package:yaru/yaru.dart';
 import '../yaru_golden_tester.dart';
 
 void main() {
+  testWidgets('semantics expose a tristate null value as mixed', (
+    tester,
+  ) async {
+    final semanticsHandle = tester.ensureSemantics();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              YaruCheckbox(tristate: true, value: null, onChanged: (_) {}),
+              YaruCheckbox(tristate: true, value: false, onChanged: (_) {}),
+              YaruCheckbox(tristate: true, value: true, onChanged: (_) {}),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final checkboxes = find.byType(YaruCheckbox);
+    CheckedState checkedState(int index) => tester
+        .getSemantics(checkboxes.at(index))
+        .getSemanticsData()
+        .flagsCollection
+        .isChecked;
+
+    expect(checkedState(0), CheckedState.mixed);
+    expect(checkedState(1), CheckedState.isFalse);
+    expect(checkedState(2), CheckedState.isTrue);
+    semanticsHandle.dispose();
+  });
+
   testWidgets('the checkbox react to taps', (tester) async {
     bool? changedValue;
     Widget builder({required bool? initialValue, required bool tristate}) {

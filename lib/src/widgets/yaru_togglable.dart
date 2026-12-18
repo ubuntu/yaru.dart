@@ -234,6 +234,7 @@ abstract class YaruTogglableState<S extends YaruTogglable> extends State<S>
   Widget _buildSemantics({required Widget child}) {
     return Semantics(
       checked: widget.checked ?? false,
+      mixed: widget.tristate ? widget.checked == null : null,
       enabled: widget.interactive,
       child: child,
     );
