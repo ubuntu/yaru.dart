@@ -5,6 +5,37 @@ import 'package:yaru/yaru.dart';
 import '../yaru_golden_tester.dart';
 
 void main() {
+  testWidgets('exposes an accessible name', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpScaffold(const YaruBackButton());
+
+    expect(
+      tester.getSemantics(find.byType(YaruBackButton)),
+      matchesSemantics(
+        label: 'Back',
+        tooltip: 'Back',
+        isButton: true,
+        isEnabled: true,
+        isFocusable: true,
+        hasEnabledState: true,
+        hasTapAction: true,
+        hasFocusAction: true,
+      ),
+    );
+    handle.dispose();
+  });
+
+  testWidgets('uses the custom semantic label', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpScaffold(
+      const YaruBackButton(icon: Icon(Icons.close), semanticLabel: 'Return'),
+    );
+
+    expect(find.bySemanticsLabel('Return'), findsOneWidget);
+    expect(find.bySemanticsLabel('Back'), findsNothing);
+    handle.dispose();
+  });
+
   testWidgets(
     'golden images',
     (tester) async {
