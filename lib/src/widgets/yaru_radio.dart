@@ -256,6 +256,7 @@ class _YaruRadioState<T> extends YaruTogglableState<YaruRadio<T?>> {
           radioTheme.mouseCursor?.resolve({
             if (!widget.interactive) WidgetState.disabled,
           }),
+      inMutuallyExclusiveGroup: true,
     );
 
     return widget.hasFocusBorder ??

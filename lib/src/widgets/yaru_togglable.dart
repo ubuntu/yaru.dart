@@ -231,9 +231,13 @@ abstract class YaruTogglableState<S extends YaruTogglable> extends State<S>
 
   void handleTap([Intent? _]);
 
-  Widget _buildSemantics({required Widget child}) {
+  Widget _buildSemantics({
+    required Widget child,
+    bool inMutuallyExclusiveGroup = false,
+  }) {
     return Semantics(
       checked: widget.checked ?? false,
+      inMutuallyExclusiveGroup: inMutuallyExclusiveGroup,
       enabled: widget.interactive,
       child: child,
     );
@@ -323,8 +327,10 @@ abstract class YaruTogglableState<S extends YaruTogglable> extends State<S>
   Widget buildToggleable(
     YaruTogglablePainter painter, {
     MouseCursor? mouseCursor,
+    bool inMutuallyExclusiveGroup = false,
   }) {
     return _buildSemantics(
+      inMutuallyExclusiveGroup: inMutuallyExclusiveGroup,
       child: _buildEventDetectors(
         mouseCursor: mouseCursor,
         child: Padding(
