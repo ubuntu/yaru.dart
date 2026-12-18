@@ -111,6 +111,10 @@ class _YaruNavigationRailItemState extends State<YaruNavigationRailItem> {
         YaruNavigationRailItemScope.maybeOf(context)?.selected == true;
   }
 
+  // Compact items show no label, so the tooltip is the only accessible name.
+  bool get _tooltipIsSemanticLabel =>
+      widget.style == YaruNavigationRailStyle.compact && widget.tooltip != null;
+
   bool get _labelledExtended =>
       widget.style == YaruNavigationRailStyle.labelledExtended;
 
@@ -161,6 +165,7 @@ class _YaruNavigationRailItemState extends State<YaruNavigationRailItem> {
       return Tooltip(
         message: widget.tooltip!,
         waitDuration: _kTooltipWaitDuration,
+        excludeFromSemantics: _tooltipIsSemanticLabel,
         child: child,
       );
     }
@@ -194,22 +199,30 @@ class _YaruNavigationRailItemState extends State<YaruNavigationRailItem> {
       );
     }
 
-    return Material(
-      color: theme.sideBarColor,
-      child: InkWell(
-        onTap: () {
-          final scope = YaruNavigationRailItemScope.maybeOf(context);
-          scope?.onTap();
-          widget.onTap?.call();
-        },
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            vertical: _labelledExtended && !_extendedSelectedIndicator ? 10 : 5,
-            horizontal: _labelledExtended && !_extendedSelectedIndicator
-                ? 8
-                : 5,
+    return Semantics(
+      button: true,
+      enabled: true,
+      selected: _selected,
+      label: _tooltipIsSemanticLabel ? widget.tooltip : null,
+      child: Material(
+        color: theme.sideBarColor,
+        child: InkWell(
+          onTap: () {
+            final scope = YaruNavigationRailItemScope.maybeOf(context);
+            scope?.onTap();
+            widget.onTap?.call();
+          },
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              vertical: _labelledExtended && !_extendedSelectedIndicator
+                  ? 10
+                  : 5,
+              horizontal: _labelledExtended && !_extendedSelectedIndicator
+                  ? 8
+                  : 5,
+            ),
+            child: child,
           ),
-          child: child,
         ),
       ),
     );

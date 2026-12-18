@@ -196,23 +196,26 @@ class _YaruNavigationPageState extends State<YaruNavigationPage> {
       child: Theme(
         data: Theme.of(context)
             .copyWith(pageTransitionsTheme: theme.pageTransitions),
-        child: Navigator(
-          key: _navigatorKey,
-          pages: [
-            MaterialPage(
-              key: ValueKey(index),
-              child: _pageController.length > index
-                  ? widget.pageBuilder(context, index)
-                  : widget.pageBuilder(context, 0),
-            ),
-          ],
-          initialRoute: widget.initialRoute,
-          onGenerateRoute: widget.onGenerateRoute,
-          onUnknownRoute: widget.onUnknownRoute,
-          // TODO: implement replacement if we keep YaruMasterDetailPage
-          // ignore: deprecated_member_use
-          onPopPage: (route, result) => route.didPop(result),
-          observers: [...widget.navigatorObservers, HeroController()],
+        child: Semantics(
+          container: true,
+          child: Navigator(
+            key: _navigatorKey,
+            pages: [
+              MaterialPage(
+                key: ValueKey(index),
+                child: _pageController.length > index
+                    ? widget.pageBuilder(context, index)
+                    : widget.pageBuilder(context, 0),
+              ),
+            ],
+            initialRoute: widget.initialRoute,
+            onGenerateRoute: widget.onGenerateRoute,
+            onUnknownRoute: widget.onUnknownRoute,
+            // TODO: implement replacement if we keep YaruMasterDetailPage
+            // ignore: deprecated_member_use
+            onPopPage: (route, result) => route.didPop(result),
+            observers: [...widget.navigatorObservers, HeroController()],
+          ),
         ),
       ),
     );

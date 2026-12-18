@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:yaru/yaru.dart';
@@ -84,6 +85,94 @@ void main() {
     await buildNavigationPage(length: 3, initialIndex: 1);
     await tester.pumpAndSettle();
     expectDetailPage(1);
+  }, variant: styleVariant);
+
+  testWidgets('exposes destinations and selected state to semantics', (
+    tester,
+  ) async {
+    final style = styleVariant.currentValue!;
+    final handle = tester.ensureSemantics();
+
+    await tester.pumpScaffold(
+      YaruNavigationPage(
+        length: 3,
+        initialIndex: 1,
+        itemBuilder: (context, index, selected) => YaruNavigationRailItem(
+          icon: const Icon(YaruIcons.menu),
+          label: Text('Item $index'),
+          tooltip: 'Item $index',
+          style: style,
+        ),
+        pageBuilder: (context, index) =>
+            Scaffold(body: Center(child: Text('Page $index'))),
+        trailing: YaruNavigationRailItem(
+          icon: const Icon(YaruIcons.gear),
+          label: const Text('Settings'),
+          tooltip: 'Settings',
+          style: style,
+          onTap: () {},
+        ),
+      ),
+      size: const Size(800, 400),
+    );
+    await tester.pumpAndSettle();
+
+    SemanticsNode node(String label) =>
+        tester.getSemantics(find.bySemanticsLabel(label));
+
+    for (final label in ['Item 0', 'Item 1', 'Item 2', 'Settings']) {
+      expect(
+        node(label),
+        matchesSemantics(
+          label: label,
+          tooltip: style == YaruNavigationRailStyle.compact ? null : label,
+          isButton: true,
+          hasEnabledState: true,
+          isEnabled: true,
+          isFocusable: true,
+          hasSelectedState: true,
+          isSelected: label == 'Item 1',
+          hasTapAction: true,
+          hasFocusAction: true,
+        ),
+      );
+    }
+
+    await tester.tap(find.bySemanticsLabel('Item 2'));
+    await tester.pumpAndSettle();
+
+    expect(
+      node('Item 1'),
+      matchesSemantics(
+        label: 'Item 1',
+        tooltip: style == YaruNavigationRailStyle.compact ? null : 'Item 1',
+        isButton: true,
+        hasEnabledState: true,
+        isEnabled: true,
+        isFocusable: true,
+        hasSelectedState: true,
+        hasTapAction: true,
+        hasFocusAction: true,
+      ),
+    );
+    expect(
+      node('Item 2'),
+      matchesSemantics(
+        label: 'Item 2',
+        tooltip: style == YaruNavigationRailStyle.compact ? null : 'Item 2',
+        isButton: true,
+        hasEnabledState: true,
+        isEnabled: true,
+        isFocusable: true,
+        hasSelectedState: true,
+        isSelected: true,
+        hasTapAction: true,
+        hasFocusAction: true,
+      ),
+    );
+    expect(find.bySemanticsLabel('Page 2'), findsOneWidget);
+
+    handle.dispose();
   }, variant: styleVariant);
 }
 
