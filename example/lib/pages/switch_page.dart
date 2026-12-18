@@ -44,6 +44,13 @@ class _SwitchPageState extends State<SwitchPage> {
               ),
               const SizedBox(height: 10),
             ],
+            const YaruSwitchButton(
+              value: false,
+              onChanged: null,
+              title: Text('YaruSwitchButton'),
+              subtitle: Text('Disabled'),
+            ),
+            const SizedBox(height: 10),
             const Divider(),
             for (var i = 0; i < _listTileValues.length; ++i) ...[
               YaruSwitchListTile(
@@ -74,6 +81,12 @@ class _SwitchPageState extends State<SwitchPage> {
                 ),
               ),
             ],
+            const YaruSwitchListTile(
+              value: false,
+              onChanged: null,
+              title: Text('YaruSwitchListTile'),
+              subtitle: Text('Disabled'),
+            ),
           ],
         );
       },

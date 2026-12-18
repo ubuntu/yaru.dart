@@ -49,6 +49,13 @@ class _CheckboxPageState extends State<CheckboxPage> {
               ),
               const SizedBox(height: 10),
             ],
+            const YaruCheckButton(
+              title: Text('YaruCheckButton'),
+              subtitle: Text('Disabled'),
+              value: false,
+              onChanged: null,
+            ),
+            const SizedBox(height: 10),
             const Divider(),
             for (var i = 0; i < _listTileValues.length; ++i) ...[
               YaruCheckboxListTile(
@@ -58,6 +65,12 @@ class _CheckboxPageState extends State<CheckboxPage> {
                 title: const Text('YaruCheckboxListTile'),
               ),
             ],
+            const YaruCheckboxListTile(
+              value: false,
+              onChanged: null,
+              title: Text('YaruCheckboxListTile'),
+              subtitle: Text('Disabled'),
+            ),
           ],
         );
       },

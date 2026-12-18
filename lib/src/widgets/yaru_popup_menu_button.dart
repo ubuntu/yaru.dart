@@ -52,18 +52,20 @@ class YaruPopupMenuButton<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final style = this.style ?? OutlinedButtonTheme.of(context).style;
     final state = <WidgetState>{if (!enabled) WidgetState.disabled};
     final side = style?.side?.resolve(state);
     final shape =
         style?.shape?.resolve(state) ??
         RoundedRectangleBorder(
-          side: BorderSide(color: Theme.of(context).colorScheme.outline),
+          side: BorderSide(color: theme.colorScheme.outline),
         );
     final mouseCursor =
         WidgetStateProperty.resolveAs(this.mouseCursor, state) ??
         style?.mouseCursor?.resolve(state) ??
         WidgetStateMouseCursor.clickable.resolve(state);
+    final foregroundColor = style?.foregroundColor?.resolve({});
     return DecoratedBox(
       decoration: ShapeDecoration(shape: shape.copyWith(side: side)),
       child: Material(
@@ -71,7 +73,7 @@ class YaruPopupMenuButton<T> extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         shape: shape,
         child: PopupMenuButton(
-          iconColor: style?.foregroundColor?.resolve({}),
+          iconColor: foregroundColor,
           enabled: enabled,
           elevation: elevation,
           position: position,
@@ -86,15 +88,15 @@ class YaruPopupMenuButton<T> extends StatelessWidget {
           constraints: constraints,
           child: MouseRegion(
             cursor: mouseCursor,
+            // Fade the whole content, so children with their own colours fade
+            // too. The theme's disabled opacity keeps default labels readable.
             child: Opacity(
-              opacity: enabled ? 1 : 0.38,
+              opacity: enabled ? 1 : theme.disabledColor.a,
               child: Padding(
                 padding: padding,
                 child: DefaultTextStyle.merge(
                   style: TextStyle(
-                    color:
-                        style?.foregroundColor?.resolve({}) ??
-                        Theme.of(context).colorScheme.onSurface,
+                    color: foregroundColor ?? theme.colorScheme.onSurface,
                     fontWeight: FontWeight.w500,
                   ),
                   child: Row(
@@ -108,7 +110,7 @@ class YaruPopupMenuButton<T> extends StatelessWidget {
                             ? icon ??
                                   Icon(
                                     YaruIcons.pan_down,
-                                    color: style?.foregroundColor?.resolve({}),
+                                    color: foregroundColor,
                                     semanticLabel: semanticLabel,
                                   )
                             : null,

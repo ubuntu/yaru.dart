@@ -52,6 +52,14 @@ class _RadioPageState extends State<RadioPage> {
               ),
               const SizedBox(height: 10),
             ],
+            const YaruRadioButton<int>(
+              value: 0,
+              groupValue: null,
+              onChanged: null,
+              title: Text('YaruRadioButton'),
+              subtitle: Text('Disabled'),
+            ),
+            const SizedBox(height: 10),
             const Divider(),
             for (var i = 0; i < 3; ++i) ...[
               YaruRadioListTile<int>(
@@ -62,6 +70,13 @@ class _RadioPageState extends State<RadioPage> {
                 title: const Text('YaruRadioListTile'),
               ),
             ],
+            const YaruRadioListTile<int>(
+              value: 0,
+              groupValue: null,
+              onChanged: null,
+              title: Text('YaruRadioListTile'),
+              subtitle: Text('Disabled'),
+            ),
           ],
         );
       },
