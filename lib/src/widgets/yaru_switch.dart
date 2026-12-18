@@ -263,6 +263,7 @@ class _YaruSwitchState extends YaruTogglableState<YaruSwitch> {
             switchTheme.mouseCursor?.resolve({
               if (!widget.interactive) WidgetState.disabled,
             }),
+        useToggledSemantics: true,
       ),
     );
 

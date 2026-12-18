@@ -1,3 +1,5 @@
+import 'dart:ui' show CheckedState, Tristate;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +9,37 @@ import 'package:yaru/yaru.dart';
 import '../yaru_golden_tester.dart';
 
 void main() {
+  testWidgets('semantics expose the checkbox as checked', (tester) async {
+    final semanticsHandle = tester.ensureSemantics();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              YaruCheckbox(value: false, onChanged: (_) {}),
+              YaruCheckbox(value: true, onChanged: (_) {}),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final checkboxes = find.byType(YaruCheckbox);
+    final uncheckedSemantics = tester
+        .getSemantics(checkboxes.at(0))
+        .getSemanticsData();
+    final checkedSemantics = tester
+        .getSemantics(checkboxes.at(1))
+        .getSemanticsData();
+
+    expect(uncheckedSemantics.flagsCollection.isChecked, CheckedState.isFalse);
+    expect(checkedSemantics.flagsCollection.isChecked, CheckedState.isTrue);
+    expect(uncheckedSemantics.flagsCollection.isToggled, Tristate.none);
+    expect(checkedSemantics.flagsCollection.isToggled, Tristate.none);
+    semanticsHandle.dispose();
+  });
+
   testWidgets('the checkbox react to taps', (tester) async {
     bool? changedValue;
     Widget builder({required bool? initialValue, required bool tristate}) {
