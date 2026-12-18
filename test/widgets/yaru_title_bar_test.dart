@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -83,6 +84,49 @@ void main() {
     expect(titleBar.isMaximizable, isFalse);
     expect(titleBar.isMinimizable, isFalse);
     expect(titleBar.isRestorable, isFalse);
+  }, variant: TargetPlatformVariant.desktop());
+
+  testWidgets('window controls are skipped by Tab', (tester) async {
+    var closed = 0;
+    var minimized = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          appBar: YaruTitleBar(
+            isClosable: true,
+            isMinimizable: true,
+            onClose: (_) => closed++,
+            onMinimize: (_) => minimized++,
+          ),
+        ),
+      ),
+    );
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(closed, 0);
+    expect(minimized, 0);
+  });
+
+  testWidgets('the dialog close button is reachable with Tab', (tester) async {
+    const state = YaruWindowState(isClosable: true);
+    final window = MockYaruWindowPlatform();
+    when(() => window.state(0)).thenAnswer((_) async => state);
+    when(() => window.states(0)).thenAnswer((_) => Stream.value(state));
+    YaruWindowPlatform.instance = window;
+
+    var closed = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(appBar: YaruDialogTitleBar(onClose: (_) => closed++)),
+      ),
+    );
+    await untilCalled(() => window.states(0));
+    await tester.pump();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(closed, 1);
   }, variant: TargetPlatformVariant.desktop());
 
   testWidgets(

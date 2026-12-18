@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:yaru/constants.dart';
 import 'package:yaru/theme.dart';
 
 /// The size of a [YaruWindowControl] on the [YaruWindowControlPlatform.yaru] platform.
@@ -39,6 +40,7 @@ class YaruWindowControl extends StatefulWidget {
     this.iconColor,
     this.backgroundColor,
     this.semanticLabel,
+    this.focusable = false,
   });
 
   /// Type of this window control, see [YaruWindowControlType].
@@ -65,7 +67,16 @@ class YaruWindowControl extends StatefulWidget {
   final WidgetStateProperty<Color?>? backgroundColor;
 
   /// Semantic label used for the control.
+  ///
+  /// Defaults to [MaterialLocalizations.closeButtonLabel] for
+  /// [YaruWindowControlType.close], if available.
   final String? semanticLabel;
+
+  /// Whether the control can be reached with the keyboard focus.
+  ///
+  /// Defaults to false, like native window controls, so that the controls do
+  /// not add tab stops to every window.
+  final bool focusable;
 
   @override
   State<YaruWindowControl> createState() {
@@ -77,6 +88,7 @@ class _YaruWindowControlState extends State<YaruWindowControl>
     with TickerProviderStateMixin {
   bool _hovered = false;
   bool _active = false;
+  bool _focused = false;
   bool get interactive => widget.onTap != null;
 
   late YaruWindowControlType oldType;
@@ -178,8 +190,18 @@ class _YaruWindowControlState extends State<YaruWindowControl>
     });
   }
 
+  void _handleFocusHighlightChange(bool focused) {
+    if (_focused == focused) {
+      return;
+    }
+
+    setState(() {
+      _focused = focused;
+    });
+  }
+
   Widget _buildEventDetectors({required Widget child}) {
-    return MouseRegion(
+    final detector = MouseRegion(
       onEnter: (_) => _handleHoverChange(true),
       onExit: (_) => _handleHoverChange(false),
       child: GestureDetector(
@@ -188,6 +210,42 @@ class _YaruWindowControlState extends State<YaruWindowControl>
         onTapUp: (_) => _handleActiveChange(false),
         child: child,
       ),
+    );
+
+    if (!widget.focusable || !interactive) {
+      return detector;
+    }
+
+    return FocusableActionDetector(
+      onShowFocusHighlight: _handleFocusHighlightChange,
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) => widget.onTap?.call(),
+        ),
+      },
+      child: detector,
+    );
+  }
+
+  Widget _buildFocusBorder({
+    required Widget child,
+    required ColorScheme colorScheme,
+  }) {
+    return DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        shape: style == YaruWindowControlPlatform.yaru
+            ? BoxShape.circle
+            : BoxShape.rectangle,
+        border: _focused
+            ? Border.all(
+                color: colorScheme.primary,
+                width: kYaruFocusBorderWidth,
+                strokeAlign: BorderSide.strokeAlignOutside,
+              )
+            : null,
+      ),
+      child: child,
     );
   }
 
@@ -323,22 +381,36 @@ class _YaruWindowControlState extends State<YaruWindowControl>
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
+    final label =
+        widget.semanticLabel ??
+        (widget.type == YaruWindowControlType.close
+            ? Localizations.of<MaterialLocalizations>(
+                context,
+                MaterialLocalizations,
+              )?.closeButtonLabel
+            : null);
+
     return Semantics(
-      label: widget.semanticLabel,
+      label: label,
+      button: true,
+      enabled: interactive,
       child: _buildEventDetectors(
-        child: RepaintBoundary(
-          child: _buildBoxDecoration(
-            colorScheme: colorScheme,
-            child: Center(
-              child: AnimatedBuilder(
-                animation: _animationProgress,
-                builder: (context, child) => CustomPaint(
-                  size: Size.square(_iconSize),
-                  painter: _YaruWindowControlIconPainter(
-                    type: widget.type,
-                    style: style,
-                    iconColor: _getIconColor(colorScheme),
-                    progress: _animationProgress.value,
+        child: _buildFocusBorder(
+          colorScheme: colorScheme,
+          child: RepaintBoundary(
+            child: _buildBoxDecoration(
+              colorScheme: colorScheme,
+              child: Center(
+                child: AnimatedBuilder(
+                  animation: _animationProgress,
+                  builder: (context, child) => CustomPaint(
+                    size: Size.square(_iconSize),
+                    painter: _YaruWindowControlIconPainter(
+                      type: widget.type,
+                      style: style,
+                      iconColor: _getIconColor(colorScheme),
+                      progress: _animationProgress.value,
+                    ),
                   ),
                 ),
               ),
