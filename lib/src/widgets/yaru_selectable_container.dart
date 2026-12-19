@@ -79,8 +79,11 @@ class YaruSelectableContainer extends StatelessWidget {
       ),
     );
 
-    return hasFocusBorder ?? YaruTheme.maybeOf(context)?.focusBorders == true
-        ? YaruFocusBorder.primary(child: content)
-        : content;
+    return Semantics(
+      selected: selected,
+      child: hasFocusBorder ?? YaruTheme.maybeOf(context)?.focusBorders == true
+          ? YaruFocusBorder.primary(child: content)
+          : content,
+    );
   }
 }
