@@ -491,6 +491,143 @@ void main() {
     );
   });
 
+  for (final decoration in const [
+    InputDecoration(labelText: 'Label', helperText: 'Subtext'),
+    InputDecoration(labelText: 'Label', errorText: 'Subtext'),
+  ]) {
+    final kind = decoration.errorText == null ? 'helper' : 'error';
+
+    testWidgets('$kind text is shown below the button', (tester) async {
+      Widget app(InputDecoration decoration) => MaterialApp(
+        theme: yaruLight,
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 300,
+              child: YaruDropdown<int>(
+                decoration: decoration,
+                values: const [1, 2],
+                selected: 2,
+                onSelected: (_) {},
+                itemBuilder: (context, value, _) => Text('Item $value'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpWidget(app(const InputDecoration(labelText: 'Label')));
+      final size = tester.getSize(_button);
+      tester.widget<OutlinedButton>(_button).focusNode!.requestFocus();
+      await tester.pump();
+
+      await tester.pumpWidget(app(decoration));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(_button), size);
+      expect(
+        tester.getTopLeft(find.text('Subtext').hitTestable()).dy,
+        greaterThanOrEqualTo(tester.getBottomLeft(_button).dy),
+      );
+      expect(
+        tester.getBottomLeft(find.byType(YaruDropdown<int>)).dy,
+        greaterThanOrEqualTo(
+          tester.getBottomLeft(find.text('Subtext').hitTestable()).dy,
+        ),
+      );
+      // The outline keeps the height of the button.
+      final container = InputDecorator.containerOf(
+        tester.element(find.text('Label')),
+      )!;
+      expect(container.size.height, size.height);
+      // Showing the text does not move focus.
+      expect(
+        tester.widget<OutlinedButton>(_button).focusNode!.hasFocus,
+        isTrue,
+      );
+
+      await tester.tap(_button);
+      await tester.pumpAndSettle();
+      final menu = find
+          .ancestor(
+            of: find.widgetWithText(MenuItemButton, 'Item 1'),
+            matching: find.byType(Material),
+          )
+          .first;
+      expect(
+        tester.getTopLeft(menu).dy - tester.getBottomLeft(_button).dy,
+        closeTo(6, 0.01),
+      );
+    });
+  }
+
+  testWidgets('helper text does not widen a dropdown that is not expanded', (
+    tester,
+  ) async {
+    Widget app(InputDecoration decoration) => MaterialApp(
+      theme: yaruLight,
+      home: Scaffold(
+        body: Align(
+          alignment: Alignment.topLeft,
+          child: YaruDropdown<int>(
+            expanded: false,
+            decoration: decoration,
+            values: const [1],
+            selected: 1,
+            onSelected: (_) {},
+            itemBuilder: (context, value, _) => Text('Item $value'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(app(const InputDecoration()));
+    final width = tester.getSize(find.byType(YaruDropdown<int>)).width;
+
+    await tester.pumpWidget(
+      app(const InputDecoration(helperText: 'A rather long helper text')),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(YaruDropdown<int>)).width, width);
+    expect(
+      tester
+          .getTopLeft(find.text('A rather long helper text').hitTestable())
+          .dy,
+      greaterThanOrEqualTo(tester.getBottomLeft(_button).dy),
+    );
+  });
+
+  testWidgets('a wrapping error is shown in full below the button', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: yaruLight,
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 200,
+              child: YaruDropdown<int>(
+                decoration: const InputDecoration(
+                  errorText: 'An error long enough to wrap onto several lines',
+                  errorMaxLines: 5,
+                ),
+                values: const [1],
+                selected: 1,
+                onSelected: (_) {},
+                itemBuilder: (context, value, _) => Text('Item $value'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final error = tester.getRect(find.textContaining('An error').hitTestable());
+    expect(error.top, greaterThanOrEqualTo(tester.getRect(_button).bottom));
+    expect(
+      tester.getRect(find.byType(YaruDropdown<int>)).bottom,
+      closeTo(error.bottom, 0.01),
+    );
+  });
+
   testWidgets('menu width follows the current size of the button', (
     tester,
   ) async {
