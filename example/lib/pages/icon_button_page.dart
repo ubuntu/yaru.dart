@@ -9,6 +9,8 @@ class IconButtonPage extends StatefulWidget {
 }
 
 class _IconButtonPageState extends State<IconButtonPage> {
+  static const _ubuntuLogoLabel = 'Ubuntu logo';
+
   bool _selected = false;
   @override
   Widget build(BuildContext context) {
@@ -22,7 +24,11 @@ class _IconButtonPageState extends State<IconButtonPage> {
               children: [
                 YaruIconButton(
                   onPressed: () {},
-                  icon: const Icon(YaruIcons.ubuntu_logo),
+                  icon: const Icon(
+                    YaruIcons.ubuntu_logo,
+                    semanticLabel: _ubuntuLogoLabel,
+                  ),
+                  tooltip: _ubuntuLogoLabel,
                 ),
                 const SizedBox(width: 10),
                 YaruIconButton(
