@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:yaru/yaru.dart';
@@ -158,6 +159,7 @@ class YaruDropdown<T> extends StatefulWidget {
 
 class _YaruDropdownState<T> extends State<YaruDropdown<T>> {
   final _controller = MenuController();
+  final _buttonKey = GlobalKey();
   final _itemFocusNodes = <FocusNode>[];
   FocusNode? _internalFocusNode;
   bool _isOpen = false;
@@ -281,6 +283,82 @@ class _YaruDropdownState<T> extends State<YaruDropdown<T>> {
     }
   }
 
+  /// Whether the decoration shows anything below its outline.
+  bool get _hasSubtext {
+    final d = widget.decoration;
+    return (d.helper ?? d.helperText) != null ||
+        (d.error ?? d.errorText) != null ||
+        (d.counter ?? d.counterText) != null;
+  }
+
+  /// Only the parts of the decoration that take up space below the outline.
+  InputDecoration _subtextDecoration() {
+    final d = widget.decoration;
+    final padding =
+        (d.contentPadding ??
+                InputDecorationTheme.of(context).contentPadding ??
+                const EdgeInsets.symmetric(horizontal: 12))
+            .resolve(Directionality.of(context));
+    return InputDecoration(
+      icon: d.icon,
+      helper: d.helper,
+      helperText: d.helperText,
+      helperStyle: d.helperStyle,
+      helperMaxLines: d.helperMaxLines,
+      error: d.error,
+      errorText: d.errorText,
+      errorStyle: d.errorStyle,
+      errorMaxLines: d.errorMaxLines,
+      counter: d.counter,
+      counterText: d.counterText,
+      counterStyle: d.counterStyle,
+      filled: d.filled,
+      border: d.border,
+      enabledBorder: d.enabledBorder,
+      errorBorder: d.errorBorder,
+      supportingTextPadding: d.supportingTextPadding,
+      // No height of its own, only that of the text below.
+      contentPadding: EdgeInsets.only(left: padding.left, right: padding.right),
+      isDense: true,
+      visualDensity: VisualDensity.standard,
+      constraints: const BoxConstraints(),
+    );
+  }
+
+  /// Stacks the button on the decoration that paints its outline, with room
+  /// below for the helper, error and counter. The visible text is painted by
+  /// that decoration; a hidden copy only reserves its height.
+  Widget _stack({required List<Widget> children}) {
+    final [decorator, button] = children;
+    final hasSubtext = _hasSubtext;
+    final Widget column = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Flexible(
+          child: KeyedSubtree(key: _buttonKey, child: button),
+        ),
+        if (hasSubtext)
+          _NoIntrinsicWidth(
+            child: Visibility(
+              visible: false,
+              maintainSize: true,
+              maintainAnimation: true,
+              maintainState: true,
+              child: InputDecorator(decoration: _subtextDecoration()),
+            ),
+          ),
+      ],
+    );
+    return Stack(
+      children: [
+        decorator,
+        // A button that does not expand decides the width, not the text below.
+        hasSubtext && !widget.expanded ? IntrinsicWidth(child: column) : column,
+      ],
+    );
+  }
+
   TextStyle get _labelStyle =>
       Theme.of(context).textTheme.labelLarge!
           .copyWith(overflow: TextOverflow.ellipsis);
@@ -289,7 +367,12 @@ class _YaruDropdownState<T> extends State<YaruDropdown<T>> {
     if (_controller.isOpen) {
       _controller.close();
     } else {
-      final size = (context.findRenderObject() as RenderBox?)?.size;
+      var size = (context.findRenderObject() as RenderBox?)?.size;
+      // The menu opens at the button, not below the helper or error text.
+      final button = _buttonKey.currentContext?.findRenderObject();
+      if (size != null && _hasSubtext && button is RenderBox) {
+        size = Size(size.width, button.size.height);
+      }
       if (size != _size) setState(() => _size = size);
       _controller.open(position: _menuOffset(size));
     }
@@ -435,7 +518,7 @@ class _YaruDropdownState<T> extends State<YaruDropdown<T>> {
         for (var i = 0; i < widget.entries.length; i++)
           _buildMenuItem(i, widget.entries[i], isSelected: i == selectedIndex),
       ],
-      child: Stack(
+      child: _stack(
         children: [
           // Paints the label only; the name is exposed by the button.
           Positioned.fill(
@@ -587,4 +670,21 @@ class _YaruDropdownState<T> extends State<YaruDropdown<T>> {
       child: item,
     );
   }
+}
+
+/// Keeps the helper or error text from widening a button that does not expand.
+class _NoIntrinsicWidth extends SingleChildRenderObjectWidget {
+  const _NoIntrinsicWidth({required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderNoIntrinsicWidth();
+}
+
+class _RenderNoIntrinsicWidth extends RenderProxyBox {
+  @override
+  double computeMinIntrinsicWidth(double height) => 0;
+
+  @override
+  double computeMaxIntrinsicWidth(double height) => 0;
 }
