@@ -183,5 +183,54 @@ void main() {
 
       expect(find.bySemanticsLabel('Previous slide'), findsOneWidget);
     });
+
+    testWidgets('pauses auto-scroll while animations are disabled', (
+      tester,
+    ) async {
+      final controller = YaruCarouselController(autoScroll: true);
+      addTearDown(controller.dispose);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await pumpCarousel(tester, controller: controller);
+
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pump(const Duration(seconds: 1));
+      expect(controller.page, 0);
+
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(controller.page, 1);
+    });
+
+    testWidgets('can be navigated when animations are disabled', (
+      tester,
+    ) async {
+      final controller = YaruCarouselController(autoScroll: true);
+      addTearDown(controller.dispose);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      await pumpCarousel(tester, controller: controller);
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pump(const Duration(seconds: 1));
+      expect(controller.page, 0);
+
+      await tester.tap(find.byIcon(YaruIcons.go_next));
+      await tester.pumpAndSettle();
+      expect(controller.page, 1);
+
+      await tester.drag(find.byType(PageView), const Offset(400, 0));
+      await tester.pumpAndSettle();
+      expect(controller.page, 0);
+    });
   });
 }

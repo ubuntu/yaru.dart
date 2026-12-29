@@ -89,6 +89,12 @@ class _YaruCarouselState extends State<YaruCarousel> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _updateAnimationsDisabled();
+  }
+
+  @override
   void didUpdateWidget(YaruCarousel oldWidget) {
     super.didUpdateWidget(oldWidget);
 
@@ -98,6 +104,7 @@ class _YaruCarouselState extends State<YaruCarousel> {
         _controller.dispose();
       }
       _controller = widget.controller ?? YaruCarouselController();
+      _updateAnimationsDisabled();
       if (oldInitialPage != _controller.initialPage) {
         _page = _controller.initialPage;
       }
@@ -114,6 +121,12 @@ class _YaruCarouselState extends State<YaruCarousel> {
       _controller.dispose();
     }
     super.dispose();
+  }
+
+  void _updateAnimationsDisabled() {
+    _controller._setAnimationsDisabled(
+      MediaQuery.maybeDisableAnimationsOf(context) ?? false,
+    );
   }
 
   @override
@@ -151,7 +164,9 @@ class _YaruCarouselState extends State<YaruCarousel> {
       physics:
           // Disable physic when auto scroll is enable because we cannot
           // disable the timer when dragging the view
-          _controller.autoScroll ? const NeverScrollableScrollPhysics() : null,
+          _controller.autoScroll && !_controller._animationsDisabled
+          ? const NeverScrollableScrollPhysics()
+          : null,
       onPageChanged: (index) => setState(() => _page = index),
       itemBuilder: (context, index) => AnimatedScale(
         scale: _page == index ? 1.0 : .9,
@@ -262,6 +277,7 @@ class YaruCarouselController extends PageController {
   final Curve scrollAnimationCurve;
 
   /// Enable an auto scrolling loop of all children.
+  /// It is paused while [MediaQueryData.disableAnimations] is true.
   final bool autoScroll;
 
   /// If [autoScroll] is enabled, this value determine the time spent on each carousel child.
@@ -269,6 +285,17 @@ class YaruCarouselController extends PageController {
 
   Timer? _timer;
   bool _animating = false;
+  bool _animationsDisabled = false;
+
+  void _setAnimationsDisabled(bool disabled) {
+    if (_animationsDisabled == disabled) return;
+    _animationsDisabled = disabled;
+    if (disabled) {
+      cancelTimer();
+    } else {
+      startTimer();
+    }
+  }
 
   @override
   void attach(ScrollPosition position) {
@@ -331,7 +358,8 @@ class YaruCarouselController extends PageController {
 
   /// Start the auto-scroll timer.
   void startTimer() {
-    if (autoScroll && hasClients) {
+    _timer?.cancel();
+    if (autoScroll && !_animationsDisabled && hasClients) {
       _timer = Timer(autoScrollDuration, () {
         final carousel = position.context.notificationContext
             ?.findAncestorWidgetOfExactType<YaruCarousel>();
@@ -344,7 +372,7 @@ class YaruCarouselController extends PageController {
   /// Cancel the auto-scroll timer.
   void cancelTimer() {
     if (autoScroll) {
-      _timer!.cancel();
+      _timer?.cancel();
     }
   }
 }
